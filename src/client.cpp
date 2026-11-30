@@ -1,5 +1,7 @@
+#include <cstdlib>
+
 #include "inc/networking.h"
-#include "inc/resource_dir.h"
+#include "inc/resource_dir.h"  // for SearchAndSetResourceDir()
 #include "raylib.h"
 
 int main() {
@@ -7,31 +9,23 @@ int main() {
         TraceLog(LOG_INFO, errorMessages::enetInitializationFailed);
     }
 
-    // Tell the window to use vsync and work on high DPI displays
-    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);  // tell window to use vsync and work on high DPI displays
 
     // Create the window and OpenGL context
     InitWindow(800, 600, "Hello Raylib");
+    atexit(CloseWindow);
 
-    // Utility function from resource_dir.h to find the resources folder and set
-    // it as the current working directory so we can load from it
-    SearchAndSetResourceDir("resources");
+    SearchAndSetResourceDir("resources");  // find the resources folder and set it as the current working directory so we can load from it
 
-    // game loop
-    while (!WindowShouldClose()) {  // run the loop until the user presses ESCAPE or presses the Close button on the window
-        // drawing
+    while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         BeginDrawing();
 
-        // Setup the back buffer for drawing (clear color and depth buffers)
         ClearBackground(BLACK);
 
-        // draw some text using the default font
         DrawText("Hello Raylib", 200, 200, 20, WHITE);
 
-        // end the frame and get ready for the next one  (display frame, poll input, etc...)
         EndDrawing();
     }
 
-    CloseWindow();
-    return 0;
+    std::exit(EXIT_SUCCESS);
 }
