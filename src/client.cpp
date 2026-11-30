@@ -2,7 +2,6 @@
 
 #include "inc/graphics.h"
 #include "inc/networking.h"
-#include "inc/resource_dir.h"  // for SearchAndSetResourceDir()
 #include "raylib.h"
 
 int main() {
