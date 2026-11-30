@@ -1,5 +1,6 @@
 #include <cstdlib>
 
+#include "inc/graphics.h"
 #include "inc/networking.h"
 #include "inc/resource_dir.h"  // for SearchAndSetResourceDir()
 #include "raylib.h"
@@ -9,13 +10,9 @@ int main() {
         TraceLog(LOG_INFO, errorMessages::enetInitializationFailed);
     }
 
-    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);  // tell window to use vsync and work on high DPI displays
+    InitializeRaylib();
 
-    // Create the window and OpenGL context
-    InitWindow(800, 600, "Hello Raylib");
-    atexit(CloseWindow);
-
-    SearchAndSetResourceDir("resources");  // find the resources folder and set it as the current working directory so we can load from it
+    Texture wabbit = LoadTexture("wabbit_alpha.png");
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         BeginDrawing();
@@ -24,8 +21,12 @@ int main() {
 
         DrawText("Hello Raylib", 200, 200, 20, WHITE);
 
+        DrawTexture(wabbit, 400, 200, WHITE);
+
         EndDrawing();
     }
+
+    UnloadTexture(wabbit);
 
     std::exit(EXIT_SUCCESS);
 }
