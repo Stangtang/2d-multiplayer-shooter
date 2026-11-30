@@ -14,9 +14,9 @@ inline constexpr const char* title = "shooter";
 inline void InitializeRaylib() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);  // tell window to use vsync and work on high DPI displays
 
-    // Create the window and OpenGL context
+    // Create window and OpenGL context
     InitWindow(window::width, window::height, window::title);
     std::atexit(CloseWindow);
 
-    SearchAndSetResourceDir("resources");  // find the resources folder and set it as the current working directory so we can load from it
+    SearchAndSetResourceDir("resources");  // find resources folder and set it as current working directory so we can load from it
 }
