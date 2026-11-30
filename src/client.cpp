@@ -12,8 +12,6 @@ int main() {
 
     InitializeRaylib();
 
-    Texture wabbit = LoadTexture("wabbit_alpha.png");
-
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         BeginDrawing();
 
@@ -21,12 +19,8 @@ int main() {
 
         DrawText("Hello Raylib", 200, 200, 20, WHITE);
 
-        DrawTexture(wabbit, 400, 200, WHITE);
-
         EndDrawing();
     }
-
-    UnloadTexture(wabbit);
 
     std::exit(EXIT_SUCCESS);
 }
