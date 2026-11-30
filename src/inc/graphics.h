@@ -6,9 +6,9 @@
 #include "resource_dir.h"
 
 namespace window {
-inline constexpr int width = 800;
-inline constexpr int height = 600;
-inline constexpr const char* title = "shooter";
+inline constexpr int width = 1280;
+inline constexpr int height = 720;
+inline constexpr const char* title = "game";
 }  // namespace window
 
 inline void InitializeRaylib() {
