@@ -6,7 +6,8 @@
 
 int main() {
     if (!InitializeENet()) {
-        TraceLog(LOG_INFO, errorMessages::enetInitializationFailed);
+        TraceLog(LOG_FATAL, errorMessages::enetInitializationFailed);
+        // std::exit(EXIT_FAILURE) is automatically invoked
     }
 
     InitializeRaylib();
