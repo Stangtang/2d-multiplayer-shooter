@@ -1,30 +1,5 @@
-# Raylib-Quickstart
-A simple cross platform template for setting up a project with the bleeding edge raylib code.
-Works with C or C++.
-
-# Basic Setup
-Download this repository to get started.
-
-You can download the zip file of the repository from the Green Code button on github. This is the simplest way to get the template to start from.
-Once you have downloaded the template, rename it to your project name.
-
-or
-
-Clone the repository with git, from the url
-```
-https://github.com/raylib-extras/raylib-quickstart.git
-```
-
-If you are using a command line git client you can use the command below to download and rename the template in one step
-```
-git clone https://github.com/raylib-extras/raylib-quickstart.git [name-for-your-project-here]
-```
-
-# Naming projects
-* Replace the placeholder with your desired project name when running the git clone command above.
-* __Do not name your game project 'raylib', it will conflict with the raylib library.__
-* If you have used custom game name with __git clone__, there is no need to rename it again.
-
+# [Title]
+[desc]
 
 ## Supported Platforms
 Quickstart supports the main 3 desktop platforms:
@@ -97,12 +72,6 @@ The built code will be in the bin dir
 # Working directories and the resources folder
 The example uses a utility function from `path_utils.h` that will find the resources dir and set it as the current working directory. This is very useful when starting out. If you wish to manage your own working directory you can simply remove the call to the function and the header.
 
-# Changing to C++
-Simply rename `src/main.c` to `src/main.cpp` and re-run the steps above and do a clean build.
-
-# Using your own code
-Simply remove `src/main.c` and replace it with your code, and re-run the steps above and do a clean build.
-
 # Building for other OpenGL targets
 If you need to build for a different OpenGL version than the default (OpenGL 3.3) you can specify an OpenGL version in your premake command line. Just modify the bat file or add the following to your command line
 
@@ -128,9 +97,9 @@ If you need to build for a different OpenGL version than the default (OpenGL 3.3
 Sofware rendering does not work with glfw, use Win32 or SDL platforms
 `--backend=win32`
 
-# Adding External Libraries 
+# Adding External Libraries
 
-Quickstart is intentionally minimal — it only includes what is required to compile and run a basic raylib project.  
+Quickstart is intentionally minimal — it only includes what is required to compile and run a basic raylib project.
 If you want to use extra libraries, you can add them to the `build/premake5.lua` file yourself using the links function.
 
 You can find the documentation for the links function here https://premake.github.io/docs/links/
@@ -158,4 +127,3 @@ Different libraries will have different dependencies on different platforms.
 
 # License
 Raylib-Quickstart by Jeffery Myers is marked with CC0 1.0. To view a copy of this license, visit https://creativecommons.org/publicdomain/zero/1.0/
-
