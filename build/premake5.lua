@@ -166,9 +166,9 @@ if (downloadRaylib) then
     build_externals()
     end
 
-    startproject(workspaceName)
+    startproject "client"
 
-    project (workspaceName)
+    project "client"
         kind "ConsoleApp"
         location "../"
         targetdir "../bin/%{cfg.buildcfg}"
@@ -197,6 +197,7 @@ if (downloadRaylib) then
         }
         
         files {"../src/**.c", "../src/**.cpp", "../src/**.h", "../src/**.hpp"}
+        removefiles {"../src/server.cpp"}
         
         filter {"system:windows", "action:vs*"}
             files {"../src/*.rc", "../src/*.ico"}
@@ -210,7 +211,7 @@ if (downloadRaylib) then
         links {"raylib"}
 
         cdialect "C17"
-        cppdialect "C++20"
+        cppdialect "C++23"
 
         includedirs {raylib_dir .. "/src" }
 
@@ -226,7 +227,7 @@ if (downloadRaylib) then
 
         filter "system:windows"
             defines{"_WIN32"}
-            links {"winmm", "gdi32", "opengl32"}
+            links {"ws2_32", "winmm", "gdi32", "opengl32"}
             libdirs {"../bin/%{cfg.buildcfg}"}
 
         filter "system:linux"
@@ -242,7 +243,29 @@ if (downloadRaylib) then
             links {"OpenGL.framework", "Cocoa.framework", "IOKit.framework", "CoreFoundation.framework", "CoreAudio.framework", "CoreVideo.framework", "AudioToolbox.framework", "QuartzCore.framework"}
 
         filter{}
-        
+
+    project "server"
+        kind "ConsoleApp"
+        language "C++"
+        cppdialect "C++23"
+        location "../"
+        targetdir "../bin/%{cfg.buildcfg}"
+
+        files {
+            "../src/server.cpp",
+            "../src/enet_impl.cpp",
+            "../src/inc/enet.h",
+            "../src/inc/networking.h",
+        }
+
+        filter "system:windows"
+            links {"ws2_32", "winmm"}
+
+        filter "action:vs*"
+            defines {"_WINSOCK_DEPRECATED_NO_WARNINGS", "_CRT_SECURE_NO_WARNINGS"}
+            buildoptions {"/Zc:__cplusplus"}
+
+        filter {}
 
     project "raylib"
         kind "StaticLib"
