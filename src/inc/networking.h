@@ -2,18 +2,53 @@
 
 #pragma once
 
+#include <minwindef.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+// avoid name collisions
+using ENetAddress = struct _ENetAddress;
+using ENetHost = struct _ENetHost;
+using ENetPeer = struct _ENetPeer;
+
 bool InitializeENet();
+ENetHost* CreateServerHost();
+ENetHost* CreateClientHost();
+const ENetAddress* ResolveServerAddress();
+ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
+bool WaitForServerConnection(ENetHost& host, ENetPeer& peer);
 
 // NETWORKING CONSTANTS
 
 namespace server {
-
-}
+inline constexpr const char* host_name = "127.0.0.1";
+inline constexpr std::uint16_t port = 9999;
+inline constexpr std::size_t max_peers = 32;
+inline constexpr std::size_t channels = 1;
+inline constexpr std::uint32_t incoming_bandwidth = 0;
+inline constexpr std::uint32_t outgoing_bandwidth = 0;
+inline constexpr std::uint32_t event_idle_timeout_ms = 1000;
+}  // namespace server
 
 namespace client {
+inline constexpr std::size_t outgoing_connections = 1;
+inline constexpr std::size_t channels = 1;
+inline constexpr std::uint32_t incoming_bandwidth = 0;
+inline constexpr std::uint32_t outgoing_bandwidth = 0;
+inline constexpr std::uint32_t connect_timeout_ms = 5000;
+}  // namespace client
 
-}
-
-namespace errorMessages {
+namespace logMessages {
 inline constexpr const char* enetInitializationFailed = "An error occurred while initializing ENet.";
-}
+inline constexpr const char* serverHostCreationFailed = "An error occurred while trying to create an ENet server host.";
+inline constexpr const char* clientHostCreationFailed = "An error occurred while trying to create an ENet client host.";
+inline const char* const serverAddressResolutionFailed = [] {
+    static const std::string message = std::string{"Failed to resolve server hostname '"} + server::host_name + "'.";
+    return message.data();
+}();
+inline constexpr const char* serverConnectionInitializationFailed = "No available peers for initiating an ENet connection.";
+inline constexpr const char* serverConnectionFailed = "Failed to connect to the ENet server.";
+inline constexpr const char* serverConnectionSucceeded = "Successfully connected to the ENet server.";
+}  // namespace logMessages

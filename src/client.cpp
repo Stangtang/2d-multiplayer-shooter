@@ -6,9 +6,29 @@
 
 int main() {
     if (!InitializeENet()) {
-        TraceLog(LOG_FATAL, errorMessages::enetInitializationFailed);
-        // std::exit(EXIT_FAILURE) is automatically invoked
+        TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
+        // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
     }
+
+    ENetHost* client = CreateClientHost();
+    if (!client) {
+        TraceLog(LOG_FATAL, logMessages::clientHostCreationFailed);
+    }
+
+    const ENetAddress* address = ResolveServerAddress();
+    if (!address) {
+        TraceLog(LOG_FATAL, logMessages::serverAddressResolutionFailed);
+    }
+
+    ENetPeer* peer = InitiateServerConnection(*client, *address);
+    if (!peer) {
+        TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
+    }
+
+    if (!WaitForServerConnection(*client, *peer)) {
+        TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
+    }
+    TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
 
     InitializeRaylib();
 
