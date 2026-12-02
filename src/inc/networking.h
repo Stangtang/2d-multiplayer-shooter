@@ -20,8 +20,6 @@ const ENetAddress* ResolveServerAddress();
 ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
 bool WaitForServerConnection(ENetHost& host, ENetPeer& peer);
 
-// NETWORKING CONSTANTS
-
 namespace server {
 inline constexpr const char* host_name = "127.0.0.1";
 inline constexpr std::uint16_t port = 9999;
