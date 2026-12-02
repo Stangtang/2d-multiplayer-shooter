@@ -1,6 +1,6 @@
 #include <cstdlib>
 
-#include "inc/graphics.h"
+#include "game.cpp"
 #include "inc/networking.h"
 #include "raylib.h"
 

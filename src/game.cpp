@@ -2,8 +2,8 @@
 
 #include <cstdlib>
 
+#include "inc/resource_dir.h"
 #include "raylib.h"
-#include "resource_dir.h"
 
 namespace window {
 inline constexpr int width = 1280;
