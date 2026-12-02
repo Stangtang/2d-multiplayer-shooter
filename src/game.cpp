@@ -6,12 +6,16 @@
 #include "raylib.h"
 
 namespace window {
-inline constexpr int width = 1280;
-inline constexpr int height = 720;
-inline constexpr const char* title = "game";
+constexpr int width = 1280;
+constexpr int height = 720;
+constexpr const char* title = "game";
 }  // namespace window
 
-inline void InitializeRaylib() {
+namespace game {
+
+}
+
+void InitializeRaylib() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);  // tell window to use vsync and work on high DPI displays
 
     // Create window and OpenGL context
