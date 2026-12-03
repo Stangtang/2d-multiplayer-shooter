@@ -4,14 +4,13 @@
 #include "inc/networking.h"
 #include "raylib.h"
 
-// returns the ENet client host after it connects to the server
-static ENetHost* InitializeNetworking() {
+static void InitializeNetworking(ENetHost* client, ENetPeer* peer) {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
     }
 
-    ENetHost* client = CreateClientHost();
+    client = CreateClientHost();
     if (!client) {
         TraceLog(LOG_FATAL, logMessages::clientHostCreationFailed);
     }
@@ -21,7 +20,7 @@ static ENetHost* InitializeNetworking() {
         TraceLog(LOG_FATAL, logMessages::serverAddressResolutionFailed);
     }
 
-    ENetPeer* peer = InitiateServerConnection(*client, *address);
+    peer = InitiateServerConnection(*client, *address);
     if (!peer) {
         TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
     }
@@ -30,12 +29,12 @@ static ENetHost* InitializeNetworking() {
         TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
     }
     TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
-
-    return client;
 }
 
 int main() {
-    // ENetHost* client = InitializeNetworking();
+    ENetHost* client;
+    ENetPeer* peer;
+    InitializeNetworking(client, peer);
     InitializeRaylib();
 
     Vector2 playerPosition = {window::width / 2.0f, window::height / 2.0f};
