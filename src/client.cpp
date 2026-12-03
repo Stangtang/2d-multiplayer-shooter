@@ -26,18 +26,17 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
         TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
     }
 
-    if (!WaitForServerConnection(*client, *peer)) {
-        for (std::uint8_t attempt = 1; attempt <= client::serverConnectionRetries; ++attempt) {
-            std::string message = logMessages::serverConnectionFailed;
-            message += " Retrying... (" + std::to_string(attempt) + ')';
-            TraceLog(LOG_INFO, message.c_str());
-
-            if (!WaitForServerConnection(*client, *peer) && attempt == client::serverConnectionRetries) {
-                TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
-            }
-        }
+    bool connected = WaitForServerConnection(*client, *peer);
+    for (std::uint8_t retry = 1; !connected && retry <= client::serverConnectionRetries; ++retry) {
+        TraceLog(LOG_WARNING, "%s Retrying... (%d)",
+                 logMessages::serverConnectionFailed, retry);
+        connected = WaitForServerConnection(*client, *peer);
     }
-    TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
+    if (connected) {
+        TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
+    } else {
+        TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
+    }
 }
 
 int main() {
