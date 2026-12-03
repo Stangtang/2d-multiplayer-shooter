@@ -3,7 +3,6 @@
 #include "game.cpp"
 #include "inc/networking.h"
 #include "raylib.h"
-#include "raymath.h"
 
 // returns the ENet client host after it connects to the server
 static ENetHost* InitializeNetworking() {
@@ -39,23 +38,13 @@ int main() {
     // ENetHost* client = InitializeNetworking();
     InitializeRaylib();
 
-    Vector2 playerPos = {window::width / 2.0f, window::height / 2.0f};
+    Vector2 playerPosition = {window::width / 2.0f, window::height / 2.0f};
+    Vector2 playerVelocity = {0.0f, 0.0f};
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        Vector2 direction = {0.0f, 0.0f};
-        if (IsKeyDown(game::keyMoveRight)) direction.x += 1.0f;
-        if (IsKeyDown(game::keyMoveLeft)) direction.x -= 1.0f;
-        if (IsKeyDown(game::keyMoveDown)) direction.y += 1.0f;
-        if (IsKeyDown(game::keyMoveUp)) direction.y -= 1.0f;
-
-        direction = Vector2Normalize(direction);
-        const float distance = game::playerSpeed * dt;
-        playerPos.x = Clamp(playerPos.x + direction.x * distance,
-                            game::playerRadius, window::width - game::playerRadius);
-        playerPos.y = Clamp(playerPos.y + direction.y * distance,
-                            game::playerRadius, window::height - game::playerRadius);
+        HandleMovement(playerPosition, playerVelocity, dt);
 
         BeginDrawing();
 
@@ -66,7 +55,7 @@ int main() {
             }
         }
 
-        DrawCircleV(playerPos, game::playerRadius, RED);
+        DrawCircleV(playerPosition, game::playerRadius, RED);
 
         EndDrawing();
     }
