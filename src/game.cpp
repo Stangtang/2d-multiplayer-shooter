@@ -14,11 +14,11 @@ constexpr const char* title = "pew pew";
 
 namespace game {
 // background
-constexpr int tileSize = 80;
+constexpr int tileSize = 60;
 
 // player
 constexpr float playerRadius = 25.0f;
-constexpr float playerAcceleration = 1700.0f;
+constexpr float playerAcceleration = 2000.0f; // probably best to have them equal to each other so moving in opposite direction doesn’t feel weird
 constexpr float playerDeceleration = 2000.0f;
 constexpr float playerTopSpeed = 450.0f;
 
