@@ -53,22 +53,22 @@ void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const floa
     if (IsKeyDown(game::keyMoveUp)) direction.y -= 1.0f;
 
     const bool hasInput = direction.x != 0.0f || direction.y != 0.0f;
-    const float accel = hasInput ? game::playerAcceleration : game::playerDeceleration;
+    const float acceleration = hasInput ? game::playerAcceleration : game::playerDeceleration;
 
-    const Vector2 directionNormalized = Vector2Normalize(direction);
-    const Vector2 targetVelocity = Vector2Scale(directionNormalized, game::playerTopSpeed);
-    playerVelocity = Vector2MoveTowards(playerVelocity, targetVelocity, accel * dt);
+    const Vector2 targetVelocity = Vector2Scale(Vector2Normalize(direction), game::playerTopSpeed);
+    playerVelocity = Vector2MoveTowards(playerVelocity, targetVelocity, acceleration * dt);
 
-    const Vector2 dv = Vector2Scale(playerVelocity, dt);
-    const Vector2 nextPos = Vector2Add(playerPosition, dv);
-    playerPosition.x = Clamp(nextPos.x,
+    const Vector2 displacement = Vector2Scale(playerVelocity, dt);
+    const Vector2 nextPosition = Vector2Add(playerPosition, displacement);
+
+    playerPosition.x = Clamp(nextPosition.x,
                              game::playerRadius,
                              window::width - game::playerRadius);
-    playerPosition.y = Clamp(nextPos.y,
+    playerPosition.y = Clamp(nextPosition.y,
                              game::playerRadius,
                              window::height - game::playerRadius);
 
-    // if position has been clamped, stop moving
-    if (playerPosition.x != nextPos.x) playerVelocity.x = 0.0f;
-    if (playerPosition.y != nextPos.y) playerVelocity.y = 0.0f;
+    // if position has been clamped, stop moving along that direction
+    if (playerPosition.x != nextPosition.x) playerVelocity.x = 0.0f;
+    if (playerPosition.y != nextPosition.y) playerVelocity.y = 0.0f;
 }
