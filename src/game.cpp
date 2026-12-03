@@ -8,12 +8,23 @@
 namespace window {
 constexpr int width = 1280;
 constexpr int height = 720;
-constexpr const char* title = "game";
+constexpr const char* title = "pew pew";
 }  // namespace window
 
 namespace game {
+// background
+constexpr int tileSize = 80;
 
-}
+// player
+constexpr float playerRadius = 20.0f;
+constexpr float playerSpeed = 240.0f;
+
+// controls
+constexpr int keyMoveRight = KEY_D;
+constexpr int keyMoveLeft = KEY_A;
+constexpr int keyMoveDown = KEY_S;
+constexpr int keyMoveUp = KEY_W;
+}  // namespace game
 
 void SetWindowIcon() {
     // TODO: IMPLEMENT THIS
