@@ -29,6 +29,12 @@ constexpr int keyMoveDown = KEY_S;
 constexpr int keyMoveUp = KEY_W;
 }  // namespace game
 
+struct Player {
+    Vector2 position = {window::width / 2.0f, window::height / 2.0f};
+    Vector2 velocity = {0.0f, 0.0f};
+    Color color;
+};
+
 void SetWindowIcon() {
     // TODO: IMPLEMENT THIS
 }

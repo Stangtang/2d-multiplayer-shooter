@@ -42,16 +42,15 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
 int main() {
     ENetHost* client;
     ENetPeer* peer;
-    InitializeNetworking(client, peer);
+    // InitializeNetworking(client, peer);
     InitializeRaylib();
 
-    Vector2 playerPosition = {window::width / 2.0f, window::height / 2.0f};
-    Vector2 playerVelocity = {0.0f, 0.0f};
+    Player player{.color = RED};
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        HandleMovement(playerPosition, playerVelocity, dt);
+        HandleMovement(player.position, player.velocity, dt);
 
         BeginDrawing();
 
@@ -62,7 +61,7 @@ int main() {
             }
         }
 
-        DrawCircleV(playerPosition, game::playerRadius, RED);
+        DrawCircleV(player.position, game::playerRadius, player.color);
 
         EndDrawing();
     }
