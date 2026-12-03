@@ -21,9 +21,8 @@ bool InitializeENet() {
 
 // return ptr to host on success and nullptr on failure
 ENetHost* CreateClientHost() {
-    static ENetHost* host = nullptr;  // initialized once on first call, keeps value between calls
-
-    if (host) {  // host already created
+    static ENetHost* host = nullptr;
+    if (host) {
         return host;
     }
 
