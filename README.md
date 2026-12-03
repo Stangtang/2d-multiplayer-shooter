@@ -6,7 +6,13 @@
 * Linux
 * MacOS
 
-# Linux/Windows Users
+# Windows Users
+* CD into the build folder
+* run `./premake5.exe gmake`
+* CD back to the root
+* run `make`
+
+# Linux Users
 * CD into the build folder
 * run `./premake5 gmake`
 * CD back to the root
