@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <string>
 
 #include "game.cpp"
 #include "inc/networking.h"
@@ -26,7 +27,15 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     }
 
     if (!WaitForServerConnection(*client, *peer)) {
-        TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
+        for (std::uint8_t attempt = 1; attempt <= client::serverConnectionRetries; ++attempt) {
+            std::string message = logMessages::serverConnectionFailed;
+            message += " Retrying... (" + std::to_string(attempt) + ')';
+            TraceLog(LOG_INFO, message.c_str());
+
+            if (!WaitForServerConnection(*client, *peer) && attempt == client::serverConnectionRetries) {
+                TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
+            }
+        }
     }
     TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
 }

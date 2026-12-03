@@ -35,6 +35,7 @@ inline constexpr std::size_t outgoing_connections = 1;
 inline constexpr std::size_t channels = 1;
 inline constexpr std::uint32_t incoming_bandwidth = 0;
 inline constexpr std::uint32_t outgoing_bandwidth = 0;
+inline constexpr std::uint8_t serverConnectionRetries = 2;
 inline constexpr std::uint32_t connect_timeout_ms = 5000;
 }  // namespace client
 
