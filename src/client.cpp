@@ -4,7 +4,8 @@
 #include "inc/networking.h"
 #include "raylib.h"
 
-int main() {
+// returns the ENet client host after it connects to the server
+static ENetHost* InitializeNetworking() {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
@@ -29,6 +30,12 @@ int main() {
         TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
     }
     TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
+
+    return client;
+}
+
+int main() {
+    ENetHost* client = InitializeNetworking();
 
     InitializeRaylib();
 
