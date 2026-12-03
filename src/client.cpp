@@ -4,7 +4,7 @@
 #include "inc/networking.h"
 #include "raylib.h"
 
-static void InitializeNetworking(ENetHost* client, ENetPeer* peer) {
+static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
