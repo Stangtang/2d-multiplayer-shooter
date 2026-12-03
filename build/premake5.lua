@@ -188,23 +188,23 @@ if (downloadRaylib) then
 --          buildoptions { "-static" }
         filter{}
 
-        vpaths 
+        vpaths
         {
             ["Header Files/*"] = { "../src/**.h",  "../src/**.hpp"},
             ["Source Files/*"] = {"../src/**.c", "src/**.cpp"},
             ["Windows Resource Files/*"] = {"../src/**.rc", "../src/**.ico"},
             ["Game Resource Files/*"] = {"../resources/**"},
         }
-        
+
         files {"../src/**.c", "../src/**.cpp", "../src/**.h", "../src/**.hpp"}
-        removefiles {"../src/server.cpp"}
-        
+        removefiles {"../src/server.cpp", "../src/game.cpp"}
+
         filter {"system:windows", "action:vs*"}
             files {"../src/*.rc", "../src/*.ico"}
             files {"../resources/**"}
 
         filter{}
-        
+
         includedirs { "../src" }
         includedirs { "../include" }
 
@@ -269,7 +269,7 @@ if (downloadRaylib) then
 
     project "raylib"
         kind "StaticLib"
-    
+
         platform_defines()
 
         location "../"
