@@ -1,4 +1,4 @@
-	
+
 	-- Include module if it is not embedded
 	if premake.modules.ecc == nil then
 		include ( "_preload.lua" )

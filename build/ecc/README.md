@@ -36,7 +36,7 @@ premake5 --config=release ecc
 ```
 
 Careful! `config` option case sensitive! If there is no config passed via
-command line, module will choose the default one. 
+command line, module will choose the default one.
 
 Note: if you want to embed this module into your premake build follow
 the [manual](https://premake.github.io/docs/Embedding-Modules/)
