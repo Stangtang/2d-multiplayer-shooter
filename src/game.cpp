@@ -15,6 +15,10 @@ namespace game {
 
 }
 
+void SetWindowIcon() {
+    // TODO: IMPLEMENT THIS
+}
+
 void InitializeRaylib() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);  // tell window to use vsync and work on high DPI displays
 
@@ -23,4 +27,6 @@ void InitializeRaylib() {
     std::atexit(CloseWindow);
 
     SearchAndSetResourceDir("resources");  // find resources folder and set it as current working directory so we can load from it
+
+    SetWindowIcon();
 }
