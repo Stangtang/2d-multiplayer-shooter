@@ -17,10 +17,10 @@ namespace game {
 constexpr int tileSize = 80;
 
 // player
-constexpr float playerRadius = 20.0f;
-constexpr float playerAcceleration = 1000.0f;
-constexpr float playerDeceleration = 1500.0f;
-constexpr float playerTopSpeed = 500.0f;
+constexpr float playerRadius = 25.0f;
+constexpr float playerAcceleration = 1700.0f;
+constexpr float playerDeceleration = 2000.0f;
+constexpr float playerTopSpeed = 450.0f;
 
 // controls
 constexpr int keyMoveRight = KEY_D;
