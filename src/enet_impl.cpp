@@ -10,13 +10,8 @@ bool InitializeENet() {
         return false;
     }
 
-    if (std::atexit(enet_deinitialize) == 0) {  // registration successful
-        return true;
-    }
-
-    // registration unsuccessful
-    enet_deinitialize();
-    return false;
+    std::atexit(enet_deinitialize);
+    return true;
 }
 
 // return ptr to host on success and nullptr on failure
@@ -36,11 +31,7 @@ ENetHost* CreateClientHost() {
         return nullptr;
     }
 
-    if (std::atexit([] { enet_host_destroy(host); }) != 0) {  // registration failed
-        enet_host_destroy(host);
-        return nullptr;
-    }
-
+    std::atexit([] { enet_host_destroy(host); });
     return host;
 }
 
@@ -64,11 +55,7 @@ ENetHost* CreateServerHost() {
         return nullptr;
     }
 
-    if (std::atexit([] { enet_host_destroy(host); }) != 0) {
-        enet_host_destroy(host);
-        host = nullptr;
-    }
-
+    std::atexit([] { enet_host_destroy(host); });
     return host;
 }
 
