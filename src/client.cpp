@@ -1,5 +1,4 @@
 #include <cstdlib>
-#include <string>
 
 #include "game.cpp"
 #include "inc/networking.h"
