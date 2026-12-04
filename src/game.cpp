@@ -18,8 +18,8 @@ constexpr int tileSize = 60;
 
 // player
 constexpr float playerRadius = 25.0f;
-constexpr float playerAcceleration = 2000.0f;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
-constexpr float playerDeceleration = 2000.0f;
+constexpr float playerAcceleration = 2000.0f;
+constexpr float playerDeceleration = playerAcceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float playerTopSpeed = 450.0f;
 
 // controls
