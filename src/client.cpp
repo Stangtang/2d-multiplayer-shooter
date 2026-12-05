@@ -38,6 +38,24 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     }
 }
 
+static void DrawCheckerboard(const Camera2D& camera) {
+    const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
+    const Vector2 bottomRight = GetScreenToWorld2D({static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())}, camera);
+
+    constexpr int size = game::tileSize;
+    const int firstCol = static_cast<int>(std::floor(topLeft.x / size));
+    const int firstRow = static_cast<int>(std::floor(topLeft.y / size));
+    const int endCol = static_cast<int>(std::ceil(bottomRight.x / size));
+    const int endRow = static_cast<int>(std::ceil(bottomRight.y / size));
+
+    for (int row = firstRow; row < endRow; ++row) {
+        for (int col = firstCol; col < endCol; ++col) {
+            const Color color = (row + col) % 2 == 0 ? WHITE : LIGHTGRAY;
+            DrawRectangle(col * size, row * size, size, size, color);
+        }
+    }
+}
+
 int main() {
     ENetHost* client;
     ENetPeer* peer;
@@ -46,22 +64,30 @@ int main() {
 
     Player player{.color = RED};
 
+    Camera2D camera{};
+    camera.target = player.position;
+    camera.zoom = 1.0f;
+
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
         HandleMovement(player.position, player.velocity, dt);
 
+        camera.offset = {GetScreenWidth() * 0.5f, GetScreenHeight() * 0.5f};
+
+        constexpr float followSpeed = 8.0f;
+        const float blend = 1.0f - std::exp(-followSpeed * dt);
+        camera.target = Vector2Lerp(camera.target, player.position, blend);
+
         BeginDrawing();
+        BeginMode2D(camera);
 
-        for (int row = 0, y = 0; y < window::height; ++row, y += game::tileSize) {
-            for (int col = 0, x = 0; x < window::width; ++col, x += game::tileSize) {
-                Color color = (row + col) % 2 == 0 ? WHITE : LIGHTGRAY;
-                DrawRectangle(x, y, game::tileSize, game::tileSize, color);
-            }
-        }
+        DrawCheckerboard(camera);
 
+        // TODO: AFTER THAT, DRAW THE PLAYER LIKE A PIXELATED BALL?
         DrawCircleV(player.position, game::playerRadius, player.color);
 
+        EndMode2D();
         EndDrawing();
     }
 
