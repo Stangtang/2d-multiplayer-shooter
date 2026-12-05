@@ -65,7 +65,7 @@ int main() {
 
         // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
-        DrawCircleV(player.position, player::radius, player.color);
+        DrawPlayer(player.position, player.color);
 
         EndMode2D();
         EndDrawing();
