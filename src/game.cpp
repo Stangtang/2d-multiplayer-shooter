@@ -126,9 +126,9 @@ static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
 }
 
 static void DrawBorderLines() {
-    static constexpr Rectangle dimensions{-map::borderLineThickness,
-                                          -map::borderLineThickness,
-                                          map::width + 2 * map::borderLineThickness,
-                                          map::height + 2 * map::borderLineThickness};
+    constexpr Rectangle dimensions{-map::borderLineThickness,
+                                   -map::borderLineThickness,
+                                   map::width + 2 * map::borderLineThickness,
+                                   map::height + 2 * map::borderLineThickness};
     DrawRectangleLinesEx(dimensions, map::borderLineThickness, map::borderLineColor);
 }
