@@ -51,7 +51,7 @@ int main() {
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     camera.offset = Vector2Scale(viewportSize, 0.5f);
     const float dpiZoom = viewportSize.x / GetScreenWidth();
-    camera.zoom = dpiZoom * game::cameraZoom;
+    camera.zoom = dpiZoom * camera::zoom;
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
@@ -69,7 +69,7 @@ int main() {
 
         // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
-        DrawCircleV(player.position, game::playerRadius, player.color);
+        DrawCircleV(player.position, player::radius, player.color);
 
         EndMode2D();
         EndDrawing();
