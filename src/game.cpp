@@ -13,11 +13,14 @@ constexpr const char* title = "pew pew";
 }  // namespace window
 
 namespace game {
+constexpr int mapWidth = 1280;
+constexpr int mapHeight = 720;
+
 // background
-constexpr int tileSize = 60;
+constexpr int tileSize = 40;
 
 // player
-constexpr float playerRadius = 25.0f;
+constexpr float playerRadius = 20.0f;
 constexpr float playerAcceleration = 2000.0f;
 constexpr float playerDeceleration = playerAcceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float playerTopSpeed = 450.0f;
@@ -30,7 +33,7 @@ constexpr int keyMoveUp = KEY_W;
 }  // namespace game
 
 struct Player {
-    Vector2 position = {window::width / 2.0f, window::height / 2.0f};
+    Vector2 position = {game::mapWidth / 2.0f, game::mapHeight / 2.0f};
     Vector2 velocity = {0.0f, 0.0f};
     Color color;
 };
@@ -40,7 +43,7 @@ void SetWindowIcon() {
 }
 
 void InitializeRaylib() {
-    SetConfigFlags(FLAG_VSYNC_HINT);
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
 
     // Create window and OpenGL context
     InitWindow(window::width, window::height, window::title);
@@ -69,10 +72,10 @@ void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const floa
 
     playerPosition.x = Clamp(nextPosition.x,
                              game::playerRadius,
-                             window::width - game::playerRadius);
+                             game::mapWidth - game::playerRadius);
     playerPosition.y = Clamp(nextPosition.y,
                              game::playerRadius,
-                             window::height - game::playerRadius);
+                             game::mapHeight - game::playerRadius);
 
     // if position has been clamped, stop moving along that direction
     if (playerPosition.x != nextPosition.x) playerVelocity.x = 0.0f;

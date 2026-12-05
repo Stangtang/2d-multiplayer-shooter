@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdlib>
 
 #include "game.cpp"
@@ -38,9 +39,9 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     }
 }
 
-static void DrawCheckerboard(const Camera2D& camera) {
+static void DrawCheckerboard(const Camera2D& camera, Vector2 viewportSize) {
     const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
-    const Vector2 bottomRight = GetScreenToWorld2D({static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())}, camera);
+    const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
 
     constexpr int size = game::tileSize;
     const int firstCol = static_cast<int>(std::floor(topLeft.x / size));
@@ -66,27 +67,30 @@ int main() {
 
     Camera2D camera{};
     camera.target = player.position;
-    camera.zoom = 1.0f;
+
+    constexpr float cameraFollowSpeed = 6.0f;
+    constexpr Rectangle mapBounds{0.0f, 0.0f, game::mapWidth, game::mapHeight};
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
         HandleMovement(player.position, player.velocity, dt);
 
-        camera.offset = {GetScreenWidth() * 0.5f, GetScreenHeight() * 0.5f};
-
-        constexpr float followSpeed = 8.0f;
-        const float blend = 1.0f - std::exp(-followSpeed * dt);
+        const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
+        camera.offset = Vector2Scale(viewportSize, 0.5f);
+        camera.zoom = viewportSize.x / GetScreenWidth() * 1.25f;
+        const float blend = 1.0f - std::exp(-cameraFollowSpeed * dt);
         camera.target = Vector2Lerp(camera.target, player.position, blend);
 
         BeginDrawing();
         BeginMode2D(camera);
 
-        DrawCheckerboard(camera);
+        DrawCheckerboard(camera, viewportSize);
 
-        DrawRectangleLinesEx({0.0f, 0.0f, 1280.0f, 720.0f}, 4.0f, BLACK);
+        DrawRectangleLinesEx(mapBounds, 4.0f, BLACK);
 
-        // TODO: AFTER THAT, DRAW THE PLAYER LIKE A PIXELATED BALL?
+        // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
+        // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
         DrawCircleV(player.position, game::playerRadius, player.color);
 
         EndMode2D();
