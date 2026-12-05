@@ -13,8 +13,8 @@ constexpr const char* title = "pew pew";
 }  // namespace window
 
 namespace map {
-constexpr int width = 1280;
-constexpr int height = 720;
+constexpr int width = 1200;
+constexpr int height = 640;
 
 constexpr int tileSize = 40;
 constexpr Color tileColor1 = WHITE;
@@ -26,11 +26,11 @@ constexpr Color borderLineColor = BLACK;
 
 namespace camera {
 constexpr float followSpeed = 6.0f;
-constexpr float zoom = 1.20f;
+constexpr float zoom = 1.00f;
 }  // namespace camera
 
 namespace player {
-constexpr float radius = 23.0f;
+constexpr float radius = 25.0f;
 constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float topSpeed = 450.0f;
