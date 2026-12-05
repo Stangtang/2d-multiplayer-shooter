@@ -102,10 +102,10 @@ static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
     const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
     const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
 
-    const int firstCol = static_cast<int>(std::floor(topLeft.x / map::tileSize));
-    const int firstRow = static_cast<int>(std::floor(topLeft.y / map::tileSize));
-    const int endCol = static_cast<int>(std::ceil(bottomRight.x / map::tileSize));
-    const int endRow = static_cast<int>(std::ceil(bottomRight.y / map::tileSize));
+    const int firstCol = std::floor(topLeft.x / map::tileSize);
+    const int firstRow = std::floor(topLeft.y / map::tileSize);
+    const int endCol = std::ceil(bottomRight.x / map::tileSize);
+    const int endRow = std::ceil(bottomRight.y / map::tileSize);
 
     for (int row = firstRow; row < endRow; ++row) {
         for (int col = firstCol; col < endCol; ++col) {
