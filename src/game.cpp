@@ -35,8 +35,8 @@ constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float topSpeed = 450.0f;
 
-constexpr int cellsPerSide = 14;
-constexpr int flatEdgeCells = 4;
+constexpr int gridSize = 14;
+constexpr int flatEdgeWidth = 4;
 }  // namespace player
 
 namespace controls {
@@ -137,11 +137,11 @@ static void DrawBorderLines() {
 }
 
 static void DrawPlayer(Vector2 center, Color fill) {
-    constexpr float gridCenterIndex = (player::cellsPerSide - 1) * 0.5f;
+    constexpr float gridCenterIndex = (player::gridSize - 1) * 0.5f;
 
     // on the top row, put the circle cutoff between the last included cell and the first excluded cell
     // the other edges follow by symmetry
-    constexpr float lastIncludedEdgeX = (player::flatEdgeCells - 1) * 0.5f;
+    constexpr float lastIncludedEdgeX = (player::flatEdgeWidth - 1) * 0.5f;
     constexpr float firstExcludedEdgeX = lastIncludedEdgeX + 1.0f;
     constexpr float outerRadiusSquared = gridCenterIndex * gridCenterIndex +
                                          (lastIncludedEdgeX * lastIncludedEdgeX + firstExcludedEdgeX * firstExcludedEdgeX) * 0.5f;
@@ -156,13 +156,13 @@ static void DrawPlayer(Vector2 center, Color fill) {
     const Color outline = ColorLerp(fill, BLACK, 0.4f);  // 40% closer to black
     const Color highlight = ColorLerp(fill, WHITE, 0.4f);
 
-    const float cellSize = 2.0f * player::radius / player::cellsPerSide;
+    const float cellSize = 2.0f * player::radius / player::gridSize;
     const Vector2 gridTopLeft{center.x - player::radius, center.y - player::radius};
 
-    for (int row = 0; row < player::cellsPerSide; ++row) {
+    for (int row = 0; row < player::gridSize; ++row) {
         const float offsetY = row - gridCenterIndex;
 
-        for (int column = 0; column < player::cellsPerSide; ++column) {
+        for (int column = 0; column < player::gridSize; ++column) {
             const float offsetX = column - gridCenterIndex;
             const float distanceSquared = offsetX * offsetX + offsetY * offsetY;
 
