@@ -56,7 +56,7 @@ int main() {
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        HandleMovement(player.position, player.velocity, dt);
+        HandlePlayerMovement(player.position, player.velocity, dt);
 
         UpdateCameraFollow(camera, player.position, dt);
 

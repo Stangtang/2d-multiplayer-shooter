@@ -64,7 +64,7 @@ static void InitializeRaylib() {
     SetWindowIcon();
 }
 
-static void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const float dt) {
+static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
     Vector2 direction = {0.0f, 0.0f};
     if (IsKeyDown(game::keyMoveRight)) direction.x += 1.0f;
     if (IsKeyDown(game::keyMoveLeft)) direction.x -= 1.0f;
@@ -75,21 +75,21 @@ static void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, con
     const float acceleration = hasInput ? game::playerAcceleration : game::playerDeceleration;
 
     const Vector2 targetVelocity = Vector2Scale(Vector2Normalize(direction), game::playerTopSpeed);
-    playerVelocity = Vector2MoveTowards(playerVelocity, targetVelocity, acceleration * dt);
+    velocity = Vector2MoveTowards(velocity, targetVelocity, acceleration * dt);
 
-    const Vector2 displacement = Vector2Scale(playerVelocity, dt);
-    const Vector2 nextPosition = Vector2Add(playerPosition, displacement);
+    const Vector2 displacement = Vector2Scale(velocity, dt);
+    const Vector2 nextPosition = Vector2Add(position, displacement);
 
-    playerPosition.x = Clamp(nextPosition.x,
-                             game::playerRadius,
-                             map::mapWidth - game::playerRadius);
-    playerPosition.y = Clamp(nextPosition.y,
-                             game::playerRadius,
-                             map::mapHeight - game::playerRadius);
+    position.x = Clamp(nextPosition.x,
+                       game::playerRadius,
+                       map::mapWidth - game::playerRadius);
+    position.y = Clamp(nextPosition.y,
+                       game::playerRadius,
+                       map::mapHeight - game::playerRadius);
 
     // if position has been clamped, stop moving along that direction
-    if (playerPosition.x != nextPosition.x) playerVelocity.x = 0.0f;
-    if (playerPosition.y != nextPosition.y) playerVelocity.y = 0.0f;
+    if (position.x != nextPosition.x) velocity.x = 0.0f;
+    if (position.y != nextPosition.y) velocity.y = 0.0f;
 }
 
 static void UpdateCameraFollow(Camera2D& camera, Vector2 targetPosition, const float dt) {
