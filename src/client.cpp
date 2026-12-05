@@ -63,7 +63,6 @@ int main() {
 
         DrawBorderLines();
 
-        // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
         DrawPlayer(player.position, player.color);
 
