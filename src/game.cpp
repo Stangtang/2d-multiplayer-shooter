@@ -12,12 +12,19 @@ constexpr int height = 720;
 constexpr const char* title = "pew pew";
 }  // namespace window
 
-namespace game {
+namespace game {  // TODO: use multiple smaller namespaces
 constexpr int mapWidth = 1280;
 constexpr int mapHeight = 720;
+constexpr Rectangle mapBounds{0.0f, 0.0f, mapWidth, mapHeight};
 
 // background
 constexpr int tileSize = 40;
+constexpr Color tileColor1 = WHITE;
+constexpr Color tileColor2 = LIGHTGRAY;
+
+// camera
+constexpr float cameraFollowSpeed = 6.0f;
+constexpr float cameraZoom = 1.25f;
 
 // player
 constexpr float playerRadius = 20.0f;
@@ -38,11 +45,11 @@ struct Player {
     Color color;
 };
 
-void SetWindowIcon() {
+static void SetWindowIcon() {
     // TODO: IMPLEMENT THIS
 }
 
-void InitializeRaylib() {
+static void InitializeRaylib() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
 
     // Create window and OpenGL context
@@ -54,7 +61,7 @@ void InitializeRaylib() {
     SetWindowIcon();
 }
 
-void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const float& dt) {
+static void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const float dt) {
     Vector2 direction = {0.0f, 0.0f};
     if (IsKeyDown(game::keyMoveRight)) direction.x += 1.0f;
     if (IsKeyDown(game::keyMoveLeft)) direction.x -= 1.0f;
@@ -80,4 +87,26 @@ void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, const floa
     // if position has been clamped, stop moving along that direction
     if (playerPosition.x != nextPosition.x) playerVelocity.x = 0.0f;
     if (playerPosition.y != nextPosition.y) playerVelocity.y = 0.0f;
+}
+
+static void UpdateCameraFollow(Camera2D& camera, Vector2 targetPosition, const float dt) {
+    const float blend = 1.0f - std::exp(-game::cameraFollowSpeed * dt);
+    camera.target = Vector2Lerp(camera.target, targetPosition, blend);
+}
+
+static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
+    const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
+    const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
+
+    const int firstCol = static_cast<int>(std::floor(topLeft.x / game::tileSize));
+    const int firstRow = static_cast<int>(std::floor(topLeft.y / game::tileSize));
+    const int endCol = static_cast<int>(std::ceil(bottomRight.x / game::tileSize));
+    const int endRow = static_cast<int>(std::ceil(bottomRight.y / game::tileSize));
+
+    for (int row = firstRow; row < endRow; ++row) {
+        for (int col = firstCol; col < endCol; ++col) {
+            const Color color = (row + col) % 2 == 0 ? game::tileColor1 : game::tileColor2;
+            DrawRectangle(col * game::tileSize, row * game::tileSize, game::tileSize, game::tileSize, color);
+        }
+    }
 }

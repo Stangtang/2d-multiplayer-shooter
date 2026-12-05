@@ -39,24 +39,6 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     }
 }
 
-static void DrawCheckerboard(const Camera2D& camera, Vector2 viewportSize) {
-    const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
-    const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
-
-    constexpr int size = game::tileSize;
-    const int firstCol = static_cast<int>(std::floor(topLeft.x / size));
-    const int firstRow = static_cast<int>(std::floor(topLeft.y / size));
-    const int endCol = static_cast<int>(std::ceil(bottomRight.x / size));
-    const int endRow = static_cast<int>(std::ceil(bottomRight.y / size));
-
-    for (int row = firstRow; row < endRow; ++row) {
-        for (int col = firstCol; col < endCol; ++col) {
-            const Color color = (row + col) % 2 == 0 ? WHITE : LIGHTGRAY;
-            DrawRectangle(col * size, row * size, size, size, color);
-        }
-    }
-}
-
 int main() {
     ENetHost* client;
     ENetPeer* peer;
@@ -67,27 +49,24 @@ int main() {
 
     Camera2D camera{};
     camera.target = player.position;
-
-    constexpr float cameraFollowSpeed = 6.0f;
-    constexpr Rectangle mapBounds{0.0f, 0.0f, game::mapWidth, game::mapHeight};
+    const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
+    camera.offset = Vector2Scale(viewportSize, 0.5f);
+    const float dpiZoom = viewportSize.x / GetScreenWidth();
+    camera.zoom = dpiZoom * game::cameraZoom;
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
         HandleMovement(player.position, player.velocity, dt);
 
-        const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
-        camera.offset = Vector2Scale(viewportSize, 0.5f);
-        camera.zoom = viewportSize.x / GetScreenWidth() * 1.25f;
-        const float blend = 1.0f - std::exp(-cameraFollowSpeed * dt);
-        camera.target = Vector2Lerp(camera.target, player.position, blend);
+        UpdateCameraFollow(camera, player.position, dt);
 
         BeginDrawing();
         BeginMode2D(camera);
 
-        DrawCheckerboard(camera, viewportSize);
+        DrawBackground(camera, viewportSize);
 
-        DrawRectangleLinesEx(mapBounds, 4.0f, BLACK);
+        DrawRectangleLinesEx(game::mapBounds, 4.0f, BLACK);
 
         // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
