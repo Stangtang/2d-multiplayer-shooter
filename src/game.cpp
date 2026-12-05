@@ -12,17 +12,19 @@ constexpr int height = 720;
 constexpr const char* title = "pew pew";
 }  // namespace window
 
-namespace game {  // TODO: use multiple smaller namespaces
+namespace map {
 constexpr int mapWidth = 1280;
 constexpr int mapHeight = 720;
-constexpr float borderLineThickness = 5.0f;
-constexpr Color borderLineColor = BLACK;
 
-// background
 constexpr int tileSize = 40;
 constexpr Color tileColor1 = WHITE;
 constexpr Color tileColor2 = LIGHTGRAY;
 
+constexpr float borderLineThickness = 5.0f;
+constexpr Color borderLineColor = BLACK;
+}  // namespace map
+
+namespace game {  // TODO: use multiple smaller namespaces
 // camera
 constexpr float cameraFollowSpeed = 6.0f;
 constexpr float cameraZoom = 1.20f;
@@ -41,7 +43,7 @@ constexpr int keyMoveUp = KEY_W;
 }  // namespace game
 
 struct Player {
-    Vector2 position = {game::mapWidth / 2.0f, game::mapHeight / 2.0f};
+    Vector2 position = {map::mapWidth / 2.0f, map::mapHeight / 2.0f};
     Vector2 velocity = {0.0f, 0.0f};
     Color color;
 };
@@ -80,10 +82,10 @@ static void HandleMovement(Vector2& playerPosition, Vector2& playerVelocity, con
 
     playerPosition.x = Clamp(nextPosition.x,
                              game::playerRadius,
-                             game::mapWidth - game::playerRadius);
+                             map::mapWidth - game::playerRadius);
     playerPosition.y = Clamp(nextPosition.y,
                              game::playerRadius,
-                             game::mapHeight - game::playerRadius);
+                             map::mapHeight - game::playerRadius);
 
     // if position has been clamped, stop moving along that direction
     if (playerPosition.x != nextPosition.x) playerVelocity.x = 0.0f;
@@ -99,23 +101,23 @@ static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
     const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
     const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
 
-    const int firstCol = static_cast<int>(std::floor(topLeft.x / game::tileSize));
-    const int firstRow = static_cast<int>(std::floor(topLeft.y / game::tileSize));
-    const int endCol = static_cast<int>(std::ceil(bottomRight.x / game::tileSize));
-    const int endRow = static_cast<int>(std::ceil(bottomRight.y / game::tileSize));
+    const int firstCol = static_cast<int>(std::floor(topLeft.x / map::tileSize));
+    const int firstRow = static_cast<int>(std::floor(topLeft.y / map::tileSize));
+    const int endCol = static_cast<int>(std::ceil(bottomRight.x / map::tileSize));
+    const int endRow = static_cast<int>(std::ceil(bottomRight.y / map::tileSize));
 
     for (int row = firstRow; row < endRow; ++row) {
         for (int col = firstCol; col < endCol; ++col) {
-            const Color color = (row + col) % 2 == 0 ? game::tileColor1 : game::tileColor2;
-            DrawRectangle(col * game::tileSize, row * game::tileSize, game::tileSize, game::tileSize, color);
+            const Color color = (row + col) % 2 == 0 ? map::tileColor1 : map::tileColor2;
+            DrawRectangle(col * map::tileSize, row * map::tileSize, map::tileSize, map::tileSize, color);
         }
     }
 }
 
 static void DrawBorderLines() {
-    static constexpr Rectangle dimensions{-game::borderLineThickness,
-                                          -game::borderLineThickness,
-                                          game::mapWidth + 2 * game::borderLineThickness,
-                                          game::mapHeight + 2 * game::borderLineThickness};
-    DrawRectangleLinesEx(dimensions, game::borderLineThickness, game::borderLineColor);
+    static constexpr Rectangle dimensions{-map::borderLineThickness,
+                                          -map::borderLineThickness,
+                                          map::mapWidth + 2 * map::borderLineThickness,
+                                          map::mapHeight + 2 * map::borderLineThickness};
+    DrawRectangleLinesEx(dimensions, map::borderLineThickness, map::borderLineColor);
 }
