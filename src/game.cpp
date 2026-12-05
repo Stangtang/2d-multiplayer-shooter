@@ -93,6 +93,16 @@ static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const flo
     if (position.y != nextPosition.y) velocity.y = 0.0f;
 }
 
+static Camera2D CreateCamera(Vector2 target, Vector2 viewportSize) {
+    const float dpiScale = viewportSize.x / GetScreenWidth();
+
+    Camera2D camera{.offset = Vector2Scale(viewportSize, 0.5f),
+                    .target = target,
+                    .rotation = 0,
+                    .zoom = camera::zoom * dpiScale};
+    return camera;
+}
+
 static void UpdateCameraFollow(Camera2D& camera, Vector2 targetPosition, const float dt) {
     const float blend = 1.0f - std::exp(-camera::followSpeed * dt);
     camera.target = Vector2Lerp(camera.target, targetPosition, blend);

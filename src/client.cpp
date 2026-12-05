@@ -46,12 +46,8 @@ int main() {
 
     Player player{.color = RED};
 
-    Camera2D camera{};
-    camera.target = player.position;
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
-    camera.offset = Vector2Scale(viewportSize, 0.5f);
-    const float dpiZoom = viewportSize.x / GetScreenWidth();
-    camera.zoom = dpiZoom * camera::zoom;
+    Camera2D camera = CreateCamera(player.position, viewportSize);
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
