@@ -84,6 +84,8 @@ int main() {
 
         DrawCheckerboard(camera);
 
+        DrawRectangleLinesEx({0.0f, 0.0f, 1280.0f, 720.0f}, 4.0f, BLACK);
+
         // TODO: AFTER THAT, DRAW THE PLAYER LIKE A PIXELATED BALL?
         DrawCircleV(player.position, game::playerRadius, player.color);
 

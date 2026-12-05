@@ -40,7 +40,7 @@ void SetWindowIcon() {
 }
 
 void InitializeRaylib() {
-    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
+    SetConfigFlags(FLAG_VSYNC_HINT);
 
     // Create window and OpenGL context
     InitWindow(window::width, window::height, window::title);
