@@ -13,7 +13,7 @@ using ENetAddress = struct _ENetAddress;
 using ENetHost = struct _ENetHost;
 using ENetPeer = struct _ENetPeer;
 
-// functions automatically register cleanup function to std::atexit()
+// functions automatically register a cleanup callback with std::atexit
 bool InitializeENet();
 ENetHost* CreateServerHost();
 ENetHost* CreateClientHost();
