@@ -1,4 +1,3 @@
-#include <cmath>
 #include <cstdlib>
 
 #include "game.cpp"
@@ -66,7 +65,7 @@ int main() {
 
         DrawBackground(camera, viewportSize);
 
-        DrawRectangleLinesEx(game::mapBounds, 4.0f, BLACK);
+        DrawBorderLines();
 
         // TODO: DRAW THE PLAYER LIKE A PIXELATED BALL?
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION

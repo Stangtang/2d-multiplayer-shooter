@@ -15,7 +15,8 @@ constexpr const char* title = "pew pew";
 namespace game {  // TODO: use multiple smaller namespaces
 constexpr int mapWidth = 1280;
 constexpr int mapHeight = 720;
-constexpr Rectangle mapBounds{0.0f, 0.0f, mapWidth, mapHeight};
+constexpr float borderLineThickness = 5.0f;
+constexpr Color borderLineColor = BLACK;
 
 // background
 constexpr int tileSize = 40;
@@ -24,10 +25,10 @@ constexpr Color tileColor2 = LIGHTGRAY;
 
 // camera
 constexpr float cameraFollowSpeed = 6.0f;
-constexpr float cameraZoom = 1.25f;
+constexpr float cameraZoom = 1.20f;
 
 // player
-constexpr float playerRadius = 20.0f;
+constexpr float playerRadius = 25.0f;
 constexpr float playerAcceleration = 2000.0f;
 constexpr float playerDeceleration = playerAcceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float playerTopSpeed = 450.0f;
@@ -109,4 +110,12 @@ static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
             DrawRectangle(col * game::tileSize, row * game::tileSize, game::tileSize, game::tileSize, color);
         }
     }
+}
+
+static void DrawBorderLines() {
+    static constexpr Rectangle dimensions{-game::borderLineThickness,
+                                          -game::borderLineThickness,
+                                          game::mapWidth + 2 * game::borderLineThickness,
+                                          game::mapHeight + 2 * game::borderLineThickness};
+    DrawRectangleLinesEx(dimensions, game::borderLineThickness, game::borderLineColor);
 }
