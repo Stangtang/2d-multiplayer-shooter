@@ -48,7 +48,7 @@ constexpr int moveUp = KEY_W;
 }  // namespace controls
 
 struct Player {
-    Vector2 position = {map::width / 2.0f, map::height / 2.0f};
+    Vector2 position;
     Vector2 velocity = {0.0f, 0.0f};
     Color color;
 };

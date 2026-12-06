@@ -42,7 +42,8 @@ int main() {
     // InitializeNetworking(client, peer);
     InitializeRaylib();
 
-    Player player{.color = RED};
+    Player player{.position = {map::width / 2.0f, map::height / 2.0f},
+                  .color = RED};
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
