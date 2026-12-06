@@ -1,5 +1,3 @@
-#include <cstdlib>
-
 #include "game.cpp"
 #include "inc/networking.h"
 #include "raylib.h"
@@ -69,6 +67,4 @@ int main() {
         EndMode2D();
         EndDrawing();
     }
-
-    std::exit(EXIT_SUCCESS);
 }
