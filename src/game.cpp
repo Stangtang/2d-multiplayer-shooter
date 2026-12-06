@@ -10,6 +10,7 @@ namespace window {
 constexpr int width = 1280;
 constexpr int height = 720;
 constexpr const char* title = "pew pew";
+constexpr Color iconColor = RED;
 }  // namespace window
 
 namespace map {
@@ -52,8 +53,28 @@ struct Player {
     Color color;
 };
 
+static void DrawPlayer(Vector2 center, Color fillColor);
+
 static void SetWindowIcon() {
-    // TODO: IMPLEMENT THIS
+    const int iconSize = static_cast<int>(std::ceil(2.0f * player::radius));
+    constexpr float center = player::radius;
+
+    const RenderTexture2D target = LoadRenderTexture(iconSize, iconSize);
+    if (target.id == 0) return;
+
+    BeginTextureMode(target);
+    ClearBackground(BLANK);
+    DrawPlayer({center, center}, window::iconColor);
+    EndTextureMode();
+
+    Image icon = LoadImageFromTexture(target.texture);
+    UnloadRenderTexture(target);
+    if (icon.data == nullptr) return;
+
+    ImageFlipVertical(&icon);
+    ImageFormat(&icon, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    SetWindowIcon(icon);
+    UnloadImage(icon);
 }
 
 static void InitializeRaylib() {
