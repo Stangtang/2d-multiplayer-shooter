@@ -35,8 +35,8 @@ constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float topSpeed = 450.0f;
 
-constexpr int gridSize = 14;
-constexpr int flatEdgeWidth = 4;
+constexpr int gridLengthCells = 14;
+constexpr int flatEdgeWidthCells = 4;
 }  // namespace player
 
 namespace controls {
@@ -136,45 +136,42 @@ static void DrawBorderLines() {
     DrawRectangleLinesEx(dimensions, map::borderLineThickness, map::borderLineColor);
 }
 
-static void DrawPlayer(Vector2 center, Color fill) {
-    constexpr float gridCenterIndex = (player::gridSize - 1) * 0.5f;
+static void DrawPlayer(Vector2 center, Color fillColor) {
+    constexpr float gridCenterIndex = (player::gridLengthCells - 1) * 0.5f;
 
-    // on the top row, put the circle cutoff between the last included cell and the first excluded cell
-    // the other edges follow by symmetry
-    constexpr float lastIncludedEdgeX = (player::flatEdgeWidth - 1) * 0.5f;
-    constexpr float firstExcludedEdgeX = lastIncludedEdgeX + 1.0f;
-    constexpr float outerRadiusSquared = gridCenterIndex * gridCenterIndex +
-                                         (lastIncludedEdgeX * lastIncludedEdgeX + firstExcludedEdgeX * firstExcludedEdgeX) * 0.5f;
+    constexpr float lastIncludedXOffsetCells = (player::flatEdgeWidthCells - 1) * 0.5f;
+    constexpr float firstExcludedXOffsetCells = lastIncludedXOffsetCells + 1.0f;
+    constexpr float edgeCutoffXCellsSquared = (lastIncludedXOffsetCells * lastIncludedXOffsetCells + firstExcludedXOffsetCells * firstExcludedXOffsetCells) * 0.5f;
+    constexpr float outerRadiusCellsSquared = gridCenterIndex * gridCenterIndex + edgeCutoffXCellsSquared;
 
-    const float innerRadius = std::sqrt(outerRadiusSquared) - 1.0f;
-    const float innerRadiusSquared = innerRadius * innerRadius;
+    constexpr float outlineThicknessCells = 1.0f;
+    const float innerRadiusCells = std::sqrt(outerRadiusCellsSquared) - outlineThicknessCells;
+    const float innerRadiusCellsSquared = innerRadiusCells * innerRadiusCells;
+    const float highlightRadiusCells = innerRadiusCells * 0.45f;
+    const float highlightRadiusCellsSquared = highlightRadiusCells * highlightRadiusCells;
 
-    const float highlightRadius = innerRadius * 0.45f;
-    const float highlightRadiusSquared = highlightRadius * highlightRadius;
+    const Color outlineColor = ColorLerp(fillColor, BLACK, 0.4f);
+    const Color highlightColor = ColorLerp(fillColor, WHITE, 0.4f);
 
-    // const Color outline = ColorBrightness(fill, -0.40f);  // darken by 40%
-    const Color outline = ColorLerp(fill, BLACK, 0.4f);  // 40% closer to black
-    const Color highlight = ColorLerp(fill, WHITE, 0.4f);
-
-    const float cellSize = 2.0f * player::radius / player::gridSize;
+    constexpr float diameter = 2.0f * player::radius;
+    constexpr float cellSize = diameter / player::gridLengthCells;
     const Vector2 gridTopLeft{center.x - player::radius, center.y - player::radius};
 
-    for (int row = 0; row < player::gridSize; ++row) {
-        const float offsetY = row - gridCenterIndex;
+    for (int row = 0; row < player::gridLengthCells; ++row) {
+        const float rowOffsetCells = row - gridCenterIndex;
+        for (int column = 0; column < player::gridLengthCells; ++column) {
+            const float columnOffsetCells = column - gridCenterIndex;
+            const float distanceCellsSquared = columnOffsetCells * columnOffsetCells + rowOffsetCells * rowOffsetCells;
 
-        for (int column = 0; column < player::gridSize; ++column) {
-            const float offsetX = column - gridCenterIndex;
-            const float distanceSquared = offsetX * offsetX + offsetY * offsetY;
-
-            if (distanceSquared > outerRadiusSquared) {
+            if (distanceCellsSquared > outerRadiusCellsSquared) {
                 continue;
             }
 
-            Color cellColor = fill;
-            if (distanceSquared > innerRadiusSquared) {
-                cellColor = outline;
-            } else if (distanceSquared <= highlightRadiusSquared) {
-                cellColor = highlight;
+            Color cellColor = fillColor;
+            if (distanceCellsSquared > innerRadiusCellsSquared) {
+                cellColor = outlineColor;
+            } else if (distanceCellsSquared <= highlightRadiusCellsSquared) {
+                cellColor = highlightColor;
             }
 
             const Rectangle cellBounds{
