@@ -42,17 +42,19 @@ int main() {
     // InitializeNetworking(client, peer);
     InitializeRaylib();
 
-    Player player = CreatePlayer();
-
+    const Vector2 spawnPosition = GetSpawnPosition(getRNG());
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
-    Camera2D camera = CreateCamera(player.position, viewportSize);
+    Camera2D camera = CreateCamera(spawnPosition, viewportSize);
+    Player player = CreatePlayer(spawnPosition, getRNG());
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        UpdatePlayerMovement(player.position, player.velocity, dt);
-        UpdatePlayerRotation();
+        UpdatePlayerMovement(player, dt);
+        // UpdatePlayerRotation();
         UpdateCameraFollow(camera, player.position, dt);
+
+        UpdatePlayerRotation(player, camera, viewportSize, dt);
 
         BeginDrawing();
         BeginMode2D(camera);
@@ -62,7 +64,7 @@ int main() {
         DrawBorderLines();
 
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
-        DrawPlayer(player.position, player.color);
+        DrawPlayer(player);
 
         EndMode2D();
         EndDrawing();
