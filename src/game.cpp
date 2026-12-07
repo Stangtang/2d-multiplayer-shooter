@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cmath>
 #include <cstdlib>
 
 #include "inc/resource_dir.h"
 #include "raylib.h"
 #include "raymath.h"
+#include "rlgl.h"
 
 namespace window {
 constexpr int width = 1280;
@@ -50,6 +52,7 @@ constexpr int moveUp = KEY_W;
 struct Player {
     Vector2 position;
     Vector2 velocity = {0.0f, 0.0f};
+    float facingRadians = 0.0f;
     Color color;
 };
 
@@ -67,7 +70,17 @@ static void InitializeRaylib() {
     SetWindowIcon();
 }
 
-static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
+static Camera2D CreateCamera(Vector2 target, Vector2 viewportSize) {
+    const float dpiScale = viewportSize.x / GetScreenWidth();
+
+    Camera2D camera{.offset = Vector2Scale(viewportSize, 0.5f),
+                    .target = target,
+                    .rotation = 0,
+                    .zoom = camera::zoom * dpiScale};
+    return camera;
+}
+
+static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
     Vector2 direction = {0.0f, 0.0f};
     if (IsKeyDown(controls::moveRight)) direction.x += 1.0f;
     if (IsKeyDown(controls::moveLeft)) direction.x -= 1.0f;
@@ -95,14 +108,23 @@ static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const flo
     if (position.y != nextPosition.y) velocity.y = 0.0f;
 }
 
-static Camera2D CreateCamera(Vector2 target, Vector2 viewportSize) {
-    const float dpiScale = viewportSize.x / GetScreenWidth();
+static void UpdatePlayerRotation(Player& player, const Camera2D& camera, Vector2 viewportSize, float dt) {
+    constexpr float aimResponse = 12.0f;
 
-    Camera2D camera{.offset = Vector2Scale(viewportSize, 0.5f),
-                    .target = target,
-                    .rotation = 0,
-                    .zoom = camera::zoom * dpiScale};
-    return camera;
+    const Vector2 mouse = GetMousePosition();
+    const Vector2 mousePixels{
+        mouse.x * (viewportSize.x / GetScreenWidth()),
+        mouse.y * (viewportSize.y / GetScreenHeight())};
+    const Matrix screenToWorld = MatrixInvert(GetCameraMatrix2D(camera));
+    const Vector2 mouseWorld = Vector2Transform(mousePixels, screenToWorld);
+    const Vector2 toMouse = Vector2Subtract(mouseWorld, player.position);
+
+    if (Vector2LengthSqr(toMouse) < 1.0f) return;
+
+    const float target = std::atan2(toMouse.y, toMouse.x);
+    const float turn = std::remainder(target - player.facingRadians, 2.0f * PI);
+    const float blend = 1.0f - std::exp(-aimResponse * dt);
+    player.facingRadians += turn * blend;
 }
 
 static void UpdateCameraFollow(Camera2D& camera, Vector2 targetPosition, const float dt) {
@@ -135,7 +157,11 @@ static void DrawBorderLines() {
     DrawRectangleLinesEx(dimensions, map::borderLineThickness, map::borderLineColor);
 }
 
-static void DrawPlayer(Vector2 center, Color fillColor) {
+static void DrawPlayer(Vector2 center, Color fillColor, float facingRadians) {
+    rlPushMatrix();
+    rlTranslatef(center.x, center.y, 0.0f);
+    rlRotatef(facingRadians * RAD2DEG, 0.0f, 0.0f, 1.0f);
+
     constexpr float gridCenterIndex = (player::gridLengthCells - 1) * 0.5f;
 
     constexpr float lastIncludedXOffsetCells = (player::flatEdgeWidthCells - 1) * 0.5f;
@@ -181,6 +207,8 @@ static void DrawPlayer(Vector2 center, Color fillColor) {
             DrawRectangleRec(cellBounds, cellColor);
         }
     }
+
+    rlPopMatrix();
 }
 
 static void SetWindowIcon() {
@@ -192,7 +220,7 @@ static void SetWindowIcon() {
 
     BeginTextureMode(target);
     ClearBackground(BLANK);
-    DrawPlayer({center, center}, window::iconColor);
+    DrawPlayer({center, center}, window::iconColor, 0);
     EndTextureMode();
 
     Image icon = LoadImageFromTexture(target.texture);
