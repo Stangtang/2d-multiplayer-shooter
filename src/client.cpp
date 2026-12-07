@@ -51,8 +51,8 @@ int main() {
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        UpdatePlayerMovement(player.position, player.velocity, dt);
-        UpdatePlayerRotation(player, camera, viewportSize, dt);
+        HandlePlayerMovement(player.position, player.velocity, dt);
+
         UpdateCameraFollow(camera, player.position, dt);
 
         BeginDrawing();
@@ -63,7 +63,7 @@ int main() {
         DrawBorderLines();
 
         // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
-        DrawPlayer(player.position, player.color, player.facingRadians);
+        DrawPlayer(player.position, player.color);
 
         EndMode2D();
         EndDrawing();
