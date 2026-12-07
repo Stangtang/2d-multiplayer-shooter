@@ -42,8 +42,7 @@ int main() {
     // InitializeNetworking(client, peer);
     InitializeRaylib();
 
-    Player player{.position = {map::width / 2.0f, map::height / 2.0f},
-                  .color = RED};
+    Player player = CreatePlayer();
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
@@ -51,8 +50,8 @@ int main() {
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        HandlePlayerMovement(player.position, player.velocity, dt);
-
+        UpdatePlayerMovement(player.position, player.velocity, dt);
+        UpdatePlayerRotation();
         UpdateCameraFollow(camera, player.position, dt);
 
         BeginDrawing();

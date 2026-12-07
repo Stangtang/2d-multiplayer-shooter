@@ -10,7 +10,7 @@ namespace window {
 constexpr int width = 1280;
 constexpr int height = 720;
 constexpr const char* title = "pew pew";
-constexpr Color iconColor = RED;
+constexpr Color iconColor = RED;  // TODO: pick random icon color on launch
 }  // namespace window
 
 namespace map {
@@ -50,6 +50,7 @@ constexpr int moveUp = KEY_W;
 struct Player {
     Vector2 position;
     Vector2 velocity = {0.0f, 0.0f};
+    float rotation;
     Color color;
 };
 
@@ -58,8 +59,7 @@ static void SetWindowIcon();
 static void InitializeRaylib() {
     SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_HIGHDPI);
 
-    // Create window and OpenGL context
-    InitWindow(window::width, window::height, window::title);
+    InitWindow(window::width, window::height, window::title);  // create window and OpenGL context
     std::atexit(CloseWindow);
 
     SearchAndSetResourceDir("resources");  // find resources folder and set it as current working directory so we can load from it
@@ -67,7 +67,24 @@ static void InitializeRaylib() {
     SetWindowIcon();
 }
 
-static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
+static Player CreatePlayer() {
+    Vector2 position = {map::width / 2.0f, map::height / 2.0f};  // TODO: pick random position not occupied by another player
+    Color color = RED;                                           // TODO: let user select color or pick random color
+    // TODO: calculate rotation on current mouse position
+
+    return {.position = position, .color = color};
+}
+
+static Camera2D CreateCamera(Vector2 target, Vector2 viewportSize) {
+    const float dpiScale = viewportSize.x / GetScreenWidth();
+
+    return {.offset = Vector2Scale(viewportSize, 0.5f),
+            .target = target,
+            .rotation = 0,
+            .zoom = camera::zoom * dpiScale};
+}
+
+static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
     Vector2 direction = {0.0f, 0.0f};
     if (IsKeyDown(controls::moveRight)) direction.x += 1.0f;
     if (IsKeyDown(controls::moveLeft)) direction.x -= 1.0f;
@@ -95,17 +112,10 @@ static void HandlePlayerMovement(Vector2& position, Vector2& velocity, const flo
     if (position.y != nextPosition.y) velocity.y = 0.0f;
 }
 
-static Camera2D CreateCamera(Vector2 target, Vector2 viewportSize) {
-    const float dpiScale = viewportSize.x / GetScreenWidth();
-
-    Camera2D camera{.offset = Vector2Scale(viewportSize, 0.5f),
-                    .target = target,
-                    .rotation = 0,
-                    .zoom = camera::zoom * dpiScale};
-    return camera;
+static void UpdatePlayerRotation() {
 }
 
-static void UpdateCameraFollow(Camera2D& camera, Vector2 targetPosition, const float dt) {
+static void UpdateCameraFollow(Camera2D& camera, const Vector2 targetPosition, const float dt) {
     const float blend = 1.0f - std::exp(-camera::followSpeed * dt);
     camera.target = Vector2Lerp(camera.target, targetPosition, blend);
 }
