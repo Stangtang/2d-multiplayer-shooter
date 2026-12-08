@@ -51,7 +51,7 @@ int main() {
         const float dt = GetFrameTime();
 
         UpdatePlayerMovement(player.position, player.velocity, dt);
-        UpdateCameraFollow(camera.target, player.position, dt);
+        UpdateCameraFollow(camera.target, player.position, dt);  // TODO: make camera lean toward mouse direction depending on how far way mouse is from player/camera - not sure which one
         UpdatePlayerRotation(player.rotation, player.position, camera, viewportSize, dt);
 
         BeginDrawing();
@@ -61,7 +61,6 @@ int main() {
 
         DrawBorderLines();
 
-        // TODO: AFTER THAT, ADD A LITTLE GUN AND MAKE CAMERA LEAN TOWARD MOUSE DIRECTION
         DrawPlayer(player);
 
         EndMode2D();
