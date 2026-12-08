@@ -42,19 +42,17 @@ int main() {
     // InitializeNetworking(client, peer);
     InitializeRaylib();
 
-    const Vector2 spawnPosition = GetSpawnPosition(getRNG());
+    Player player = CreatePlayer();
+
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
-    Camera2D camera = CreateCamera(spawnPosition, viewportSize);
-    Player player = CreatePlayer(spawnPosition, getRNG());
+    Camera2D camera = CreateCamera(player.position, viewportSize);
 
     while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
         const float dt = GetFrameTime();
 
-        UpdatePlayerMovement(player, dt);
-        // UpdatePlayerRotation();
-        UpdateCameraFollow(camera, player.position, dt);
-
-        UpdatePlayerRotation(player, camera, viewportSize, dt);
+        UpdatePlayerMovement(player.position, player.velocity, dt);
+        UpdateCameraFollow(camera.target, player.position, dt);
+        UpdatePlayerRotation(player.rotation, player.position, camera, viewportSize, dt);
 
         BeginDrawing();
         BeginMode2D(camera);

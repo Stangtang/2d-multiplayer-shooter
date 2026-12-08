@@ -59,7 +59,7 @@ struct Player {
     Color color;
 };
 
-static void UpdatePlayerMovement(Player& player, const float dt) {
+static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
     Vector2 direction = {0.0f, 0.0f};
     if (IsKeyDown(controls::moveRight)) direction.x += 1.0f;
     if (IsKeyDown(controls::moveLeft)) direction.x -= 1.0f;
@@ -70,46 +70,50 @@ static void UpdatePlayerMovement(Player& player, const float dt) {
     const float acceleration = hasInput ? player::acceleration : player::deceleration;
 
     const Vector2 targetVelocity = Vector2Scale(Vector2Normalize(direction), player::topSpeed);
-    player.velocity = Vector2MoveTowards(player.velocity, targetVelocity, acceleration * dt);
+    velocity = Vector2MoveTowards(velocity, targetVelocity, acceleration * dt);
 
-    const Vector2 displacement = Vector2Scale(player.velocity, dt);
-    const Vector2 nextPosition = Vector2Add(player.position, displacement);
+    const Vector2 displacement = Vector2Scale(velocity, dt);
+    const Vector2 nextPosition = Vector2Add(position, displacement);
 
-    player.position.x = Clamp(nextPosition.x,
-                              player::radius,
-                              map::width - player::radius);
-    player.position.y = Clamp(nextPosition.y,
-                              player::radius,
-                              map::height - player::radius);
+    position.x = Clamp(nextPosition.x,
+                       player::radius,
+                       map::width - player::radius);
+    position.y = Clamp(nextPosition.y,
+                       player::radius,
+                       map::height - player::radius);
 
     // if position has been clamped, stop moving along that direction
-    if (player.position.x != nextPosition.x) player.velocity.x = 0.0f;
-    if (player.position.y != nextPosition.y) player.velocity.y = 0.0f;
+    if (position.x != nextPosition.x) velocity.x = 0.0f;
+    if (position.y != nextPosition.y) velocity.y = 0.0f;
 }
 
-static void UpdatePlayerRotation(Player& player, const Camera2D& camera, const Vector2 viewportSize, const float dt) {
-    const float blend = 1.0f - std::exp(-player::turnResponsiveness * dt);
+static float ExponentialBlend(const float rate, const float dt) {
+    return 1.0f - std::exp(-rate * dt);
+}
 
+static void UpdateCameraFollow(Vector2& position, const Vector2 target, const float dt) {
+    const float blend = ExponentialBlend(camera::followSpeed, dt);
+    position = Vector2Lerp(position, target, blend);
+}
+
+static void UpdatePlayerRotation(float& rotation, const Vector2 position, const Camera2D& camera, const Vector2 viewportSize, const float dt) {
     Vector2 mouse = GetMousePosition();
     mouse.x *= viewportSize.x / GetScreenWidth();
     mouse.y *= viewportSize.y / GetScreenHeight();
 
     const Vector2 mouseWorld = GetScreenToWorld2D(mouse, camera);
-    const Vector2 aim = Vector2Subtract(mouseWorld, player.position);
+    const Vector2 aim = Vector2Subtract(mouseWorld, position);
     if (Vector2LengthSqr(aim) <= 1.0f) return;
 
     constexpr float fullTurn = 2.0f * PI;
     const float target = std::atan2(aim.y, aim.x);
-    const float delta = std::remainder(target - player.rotation, fullTurn);
-    player.rotation = std::remainder(player.rotation + delta * blend, fullTurn);
+    const float delta = std::remainder(target - rotation, fullTurn);
+    const float blend = ExponentialBlend(player::turnResponsiveness, dt);
+
+    rotation = std::remainder(rotation + delta * blend, fullTurn);
 }
 
-static void UpdateCameraFollow(Camera2D& camera, const Vector2 targetPosition, const float dt) {
-    const float blend = 1.0f - std::exp(-camera::followSpeed * dt);
-    camera.target = Vector2Lerp(camera.target, targetPosition, blend);
-}
-
-static void DrawBackground(const Camera2D& camera, Vector2 viewportSize) {
+static void DrawBackground(const Camera2D& camera, const Vector2 viewportSize) {
     const Vector2 topLeft = GetScreenToWorld2D({0.0f, 0.0f}, camera);
     const Vector2 bottomRight = GetScreenToWorld2D(viewportSize, camera);
 
@@ -134,7 +138,7 @@ static void DrawBorderLines() {
     DrawRectangleLinesEx(dimensions, map::borderLineThickness, map::borderLineColor);
 }
 
-static void DrawPlayer(const Vector2 center, const Color fillColor) {
+static void DrawPlayerCircle(const Vector2 center, const Color fillColor) {
     constexpr float gridCenterIndex = (player::gridLengthCells - 1) * 0.5f;
 
     constexpr float lastIncludedXOffsetCells = (player::flatEdgeWidthCells - 1) * 0.5f;
@@ -187,8 +191,10 @@ static void DrawPlayer(const Player& player) {
     rlTranslatef(player.position.x, player.position.y, 0.0f);
     rlRotatef(player.rotation * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
-    DrawPlayer({0.0f, 0.0f}, player.color);
+    DrawPlayerCircle({0.0f, 0.0f}, player.color);
+
     DrawCircleV({player::radius * 0.7f, 0.0f}, 2.5f, BLACK);  // TEMP: show where player is pointing
+    // TODO: draw gun here?
 
     rlPopMatrix();
 }
@@ -202,7 +208,7 @@ static void SetWindowIcon() {
 
     BeginTextureMode(target);
     ClearBackground(BLANK);
-    DrawPlayer({center, center}, window::iconColor);
+    DrawPlayerCircle({center, center}, window::iconColor);
     EndTextureMode();
 
     Image icon = LoadImageFromTexture(target.texture);
@@ -227,15 +233,11 @@ static void InitializeRaylib() {
 }
 
 std::mt19937& getRNG() {
-    // use thread_local so each thread gets its own gen without race conditions
-    // I don't think I'll use multiple threads so this is just in case
+    // use thread_local to avoid races conditions if called concurrently
+    // I don't see a need for multiple threads for now so this is just in case
     static thread_local std::random_device rd;
     static thread_local std::mt19937 gen(rd());
     return gen;
-}
-
-static Vector2 GetSpawnPosition(std::mt19937& gen) {
-    return {map::width / 2.0f, map::height / 2.0f};  // TODO: find random spawn position not occupied by another player
 }
 
 static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
@@ -247,12 +249,13 @@ static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
             .zoom = camera::zoom * dpiScale};
 }
 
-static Player CreatePlayer(const Vector2 position, std::mt19937& gen) {
+static Player CreatePlayer() {
+    Vector2 position = {map::width / 2.0f, map::height / 2.0f};  // TODO: find random spawn position not occupied by another player
+
     std::uniform_real_distribution<float> dist(0.0f, 2.0f * PI);
-    const float rotation = dist(gen);
+    const float rotation = dist(getRNG());
 
     Color color = RED;  // TODO: let user select color or pick random color
 
-    const Player player{.position = position, .rotation = rotation, .color = color};
-    return player;
+    return {.position = position, .rotation = rotation, .color = color};
 }
