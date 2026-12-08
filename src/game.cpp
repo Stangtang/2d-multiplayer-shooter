@@ -233,7 +233,7 @@ static void InitializeRaylib() {
 }
 
 std::mt19937& getRNG() {
-    // use thread_local to avoid races conditions if called concurrently
+    // use thread_local to avoid race conditions if called concurrently
     // I don't see a need for multiple threads for now so this is just in case
     static thread_local std::random_device rd;
     static thread_local std::mt19937 gen(rd());
