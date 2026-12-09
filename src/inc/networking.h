@@ -2,8 +2,6 @@
 
 #pragma once
 
-#include <minwindef.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <string>
