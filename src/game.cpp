@@ -200,7 +200,10 @@ static void DrawPlayer(const Player& player) {
 }
 
 static void SetWindowIcon() {
-    const int iconSize = static_cast<int>(std::ceil(2.0f * player::radius));
+    // const int iconSize = static_cast<int>(std::ceil(2.0f * player::radius));
+    constexpr float diameter = 2.0f * player::radius;
+    constexpr int truncatedDiameter = static_cast<int>(diameter);
+    constexpr int iconSize = truncatedDiameter + (truncatedDiameter < diameter ? 1 : 0);
     constexpr float center = player::radius;
 
     const RenderTexture2D target = LoadRenderTexture(iconSize, iconSize);
