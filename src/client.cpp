@@ -29,6 +29,7 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
                  logMessages::serverConnectionFailed, retry);
         connected = WaitForServerConnection(*client, *peer);
     }
+
     if (connected) {
         TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
     } else {
