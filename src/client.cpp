@@ -48,7 +48,7 @@ int main() {
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
 
-    while (!WindowShouldClose()) {  // run loop until user presses ESCAPE or Close button on the window
+    while (!WindowShouldClose()) {  // run loop until user presses Escape or clicks the close button on the window
         const float dt = GetFrameTime();
 
         UpdatePlayerMovement(player.position, player.velocity, dt);
