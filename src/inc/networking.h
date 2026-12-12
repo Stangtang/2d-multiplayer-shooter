@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <string_view>
 
 // avoid name collisions
@@ -47,19 +49,11 @@ inline constexpr auto serverAddressResolutionFailedText = [] {
     constexpr std::string_view prefix = "Failed to resolve server hostname '";
     constexpr std::string_view hostname = server::host_name;
     constexpr std::string_view suffix = "'.";
-
     std::array<char, prefix.size() + hostname.size() + suffix.size() + 1> text{};
-    std::size_t pos = 0;
-
-    for (auto part : std::array{prefix, hostname, suffix}) {
-        for (char ch : part) {
-            text[pos++] = ch;
-        }
-    }
-
+    std::ranges::copy(std::array{prefix, hostname, suffix} | std::views::join, text.begin());
     return text;
 }();
-inline constexpr const char* serverAddressResolutionFailed = serverAddressResolutionFailedText.data();  // was this really necessary? Also, is this the best way to do this?
+inline constexpr const char* serverAddressResolutionFailed = serverAddressResolutionFailedText.data();
 inline constexpr const char* serverConnectionInitializationFailed = "No available peers for initiating an ENet connection.";
 inline constexpr const char* serverConnectionFailed = "Failed to connect to the ENet server.";
 inline constexpr const char* serverConnectionSucceeded = "Successfully connected to the ENet server.";
