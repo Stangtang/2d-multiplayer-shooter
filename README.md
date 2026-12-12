@@ -1,6 +1,9 @@
 # [Title]
 [desc]
 
+raylib https://github.com/raysan5/raylib
+enet from here (included in repo also) https://github.com/zpl-c/enet
+
 ## Supported Platforms
 * Windows
 * Linux
