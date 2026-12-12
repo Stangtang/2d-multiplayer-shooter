@@ -1,7 +1,7 @@
 #include <cstdlib>
 
 #define ENET_IMPLEMENTATION
-#include "inc/enet.h"  // IWYU pragma: keep
+#include "inc/enet.h"
 #include "inc/networking.h"
 
 // return true on success and false on failure
