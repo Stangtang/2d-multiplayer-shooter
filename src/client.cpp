@@ -1,5 +1,3 @@
-#include <vector>
-
 #include "game.cpp"
 #include "inc/networking.h"
 #include "raylib.h"
@@ -42,11 +40,10 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
 int main() {
     ENetHost* client;
     ENetPeer* peer;
-    // InitializeNetworking(client, peer);
+    InitializeNetworking(client, peer);
     InitializeRaylib();
 
     Player player = CreatePlayer();
-    std::vector<Bullet> bullets;
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
@@ -58,15 +55,15 @@ int main() {
         UpdatePlayerMovement(player.position, player.velocity, dt);
         UpdateCameraFollow(camera, player.position, mouse, dt);
         UpdatePlayerRotation(player.rotation, player.position, camera, mouse, dt);
-        UpdateBullets(bullets, dt);
-        UpdatePlayerShooting(player, bullets, dt);
+        UpdateBullets(player.bullets, dt);
+        UpdatePlayerShooting(player, player.bullets, dt);
 
         BeginDrawing();
         BeginMode2D(camera);
 
         DrawBackground(camera, viewportSize);
         DrawBorderLines();
-        DrawBullets(bullets);
+        DrawBullets(player.bullets);
         DrawPlayer(player);
 
         EndMode2D();

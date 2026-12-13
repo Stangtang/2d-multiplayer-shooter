@@ -68,17 +68,18 @@ constexpr int moveUp = KEY_W;
 constexpr int shoot = MOUSE_BUTTON_LEFT;
 }  // namespace controls
 
+struct Bullet {
+    Vector2 position;
+    Vector2 velocity;
+};
+
 struct Player {
     Vector2 position;
     Vector2 velocity = {0.0f, 0.0f};
     float rotation;
     Color color;
     float shotCooldown = 0.0f;
-};
-
-struct Bullet {
-    Vector2 position;
-    Vector2 velocity;
+    std::vector<Bullet> bullets;
 };
 
 static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
