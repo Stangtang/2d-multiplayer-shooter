@@ -50,18 +50,17 @@ int main() {
 
     while (!WindowShouldClose()) {  // run loop until user presses Escape or clicks the close button on the window
         const float dt = GetFrameTime();
+        const Vector2 mouse = GetMouseViewportPosition(viewportSize);
 
         UpdatePlayerMovement(player.position, player.velocity, dt);
-        UpdateCameraFollow(camera.target, player.position, dt);  // TODO: make camera lean toward mouse direction depending on how far way mouse is from player/camera - not sure which one
-        UpdatePlayerRotation(player.rotation, player.position, camera, viewportSize, dt);
+        UpdateCameraFollow(camera, player.position, mouse, dt);
+        UpdatePlayerRotation(player.rotation, player.position, camera, mouse, dt);
 
         BeginDrawing();
         BeginMode2D(camera);
 
         DrawBackground(camera, viewportSize);
-
         DrawBorderLines();
-
         DrawPlayer(player);
 
         EndMode2D();

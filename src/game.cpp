@@ -30,6 +30,9 @@ constexpr Color borderLineColor = BLACK;
 
 namespace camera {
 constexpr float followSpeed = 6.0f;
+constexpr float lookAheadFraction = 0.15f;
+constexpr float maxLookAhead = 15.0f;
+static_assert(lookAheadFraction < 1.0f);
 constexpr float zoom = 1.00f;
 }  // namespace camera
 
@@ -91,16 +94,28 @@ static float ExponentialBlend(const float rate, const float dt) {
     return 1.0f - std::exp(-rate * dt);
 }
 
-static void UpdateCameraFollow(Vector2& position, const Vector2 target, const float dt) {
-    const float blend = ExponentialBlend(camera::followSpeed, dt);
-    position = Vector2Lerp(position, target, blend);
-}
-
-static void UpdatePlayerRotation(float& rotation, const Vector2 position, const Camera2D& camera, const Vector2 viewportSize, const float dt) {
+static Vector2 GetMouseViewportPosition(const Vector2 viewportSize) {
     Vector2 mouse = GetMousePosition();
     mouse.x *= viewportSize.x / GetScreenWidth();
     mouse.y *= viewportSize.y / GetScreenHeight();
+    return mouse;
+}
 
+static void UpdateCameraFollow(Camera2D& camera, const Vector2 playerPosition, const Vector2 mouse, const float dt) {
+    const Vector2 aim = Vector2Subtract(GetScreenToWorld2D(mouse, camera), playerPosition);
+    const float aimDistance = Vector2Length(aim);
+    Vector2 target = playerPosition;
+
+    if (aimDistance > player::radius) {
+        const float lookAhead = std::fmin((aimDistance - player::radius) * camera::lookAheadFraction, camera::maxLookAhead);
+        target = Vector2Add(target, Vector2Scale(aim, lookAhead / aimDistance));
+    }
+
+    const float blend = ExponentialBlend(camera::followSpeed, dt);
+    camera.target = Vector2Lerp(camera.target, target, blend);
+}
+
+static void UpdatePlayerRotation(float& rotation, const Vector2 position, const Camera2D& camera, const Vector2 mouse, const float dt) {
     const Vector2 mouseWorld = GetScreenToWorld2D(mouse, camera);
     const Vector2 aim = Vector2Subtract(mouseWorld, position);
     if (Vector2LengthSqr(aim) <= 1.0f) return;
