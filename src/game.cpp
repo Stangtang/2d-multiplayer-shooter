@@ -14,7 +14,7 @@
 namespace window {
 constexpr int width = 1280;
 constexpr int height = 720;
-constexpr const char* title = "multiplayer-shooter";
+constexpr const char* title = "Multiplayer Shooter";
 constexpr Color iconColor = RED;  // TODO: pick random icon color on launch
 }  // namespace window
 
