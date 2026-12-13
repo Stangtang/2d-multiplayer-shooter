@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <random>
+#include <vector>
 
 #include "inc/resource_dir.h"
 #include "raylib.h"
@@ -38,6 +39,10 @@ constexpr float zoom = 1.00f;
 
 namespace player {
 constexpr float radius = 25.0f;
+constexpr float gunOffset = 15.0f;  // distance from the player center to the back of the gun
+constexpr float gunWidth = 10.0f;
+constexpr float gunLength = 20.0f;
+
 constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
 constexpr float topSpeed = 450.0f;
@@ -48,11 +53,19 @@ constexpr int gridLengthCells = 14;
 constexpr int flatEdgeWidthCells = 4;
 }  // namespace player
 
+namespace bullet {
+constexpr float radius = 4.0f;
+constexpr float halfLength = 12.0f;  // includes the rounded ends
+constexpr float speed = 700.0f;
+constexpr float cooldown = 0.15f;
+}  // namespace bullet
+
 namespace controls {
 constexpr int moveRight = KEY_D;
 constexpr int moveLeft = KEY_A;
 constexpr int moveDown = KEY_S;
 constexpr int moveUp = KEY_W;
+constexpr int shoot = MOUSE_BUTTON_LEFT;
 }  // namespace controls
 
 struct Player {
@@ -60,6 +73,12 @@ struct Player {
     Vector2 velocity = {0.0f, 0.0f};
     float rotation;
     Color color;
+    float shotCooldown = 0.0f;
+};
+
+struct Bullet {
+    Vector2 position;
+    Vector2 velocity;
 };
 
 static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
@@ -126,6 +145,53 @@ static void UpdatePlayerRotation(float& rotation, const Vector2 position, const 
     const float blend = ExponentialBlend(player::turnResponsiveness, dt);
 
     rotation = std::remainder(rotation + delta * blend, fullTurn);
+}
+
+static Vector2 GetBulletCapOffset(const Bullet& shot) {
+    return Vector2Scale(Vector2Normalize(shot.velocity), bullet::halfLength - bullet::radius);
+}
+
+static bool IsBulletInsideMap(const Bullet& shot) {
+    const Vector2 offset = GetBulletCapOffset(shot);
+    const float halfWidth = std::abs(offset.x) + bullet::radius;
+    const float halfHeight = std::abs(offset.y) + bullet::radius;
+    return shot.position.x >= halfWidth && shot.position.x <= map::width - halfWidth &&
+           shot.position.y >= halfHeight && shot.position.y <= map::height - halfHeight;
+}
+
+static void UpdateBullets(std::vector<Bullet>& bullets, const float dt) {
+    for (Bullet& shot : bullets) {
+        shot.position = Vector2Add(shot.position, Vector2Scale(shot.velocity, dt));
+    }
+
+    std::erase_if(bullets, [](const Bullet& shot) {
+        return !IsBulletInsideMap(shot);
+    });
+}
+
+static void UpdatePlayerShooting(Player& shooter, std::vector<Bullet>& bullets, const float dt) {
+    shooter.shotCooldown = std::fmax(0.0f, shooter.shotCooldown - dt);
+    if (shooter.shotCooldown > 0.0f || !IsMouseButtonDown(controls::shoot)) return;
+
+    const Vector2 direction{std::cos(shooter.rotation), std::sin(shooter.rotation)};
+    constexpr float spawnOffset = player::gunOffset + player::gunLength + bullet::halfLength;
+    const Vector2 center = Vector2Add(shooter.position, Vector2Scale(direction, spawnOffset));
+    const Bullet shot{center, Vector2Scale(direction, bullet::speed)};
+    if (!IsBulletInsideMap(shot)) return;
+
+    bullets.push_back(shot);
+    shooter.shotCooldown = bullet::cooldown;
+}
+
+static void DrawBullets(const std::vector<Bullet>& bullets) {
+    for (const Bullet& shot : bullets) {
+        const Vector2 offset = GetBulletCapOffset(shot);
+        const Vector2 rear = Vector2Subtract(shot.position, offset);
+        const Vector2 front = Vector2Add(shot.position, offset);
+        DrawLineEx(rear, front, 2.0f * bullet::radius, BLACK);
+        DrawCircleV(rear, bullet::radius, BLACK);
+        DrawCircleV(front, bullet::radius, BLACK);
+    }
 }
 
 static void DrawBackground(const Camera2D& camera, const Vector2 viewportSize) {
@@ -207,9 +273,7 @@ static void DrawPlayer(const Player& player) {
     rlRotatef(player.rotation * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
     DrawPlayerCircle({0.0f, 0.0f}, player.color);
-
-    DrawCircleV({player::radius * 0.7f, 0.0f}, 2.5f, BLACK);  // TEMP: show where player is pointing
-    // TODO: draw gun here?
+    DrawRectangleRec({player::gunOffset, -player::gunWidth * 0.5f, player::gunLength, player::gunWidth}, BLACK);
 
     rlPopMatrix();
 }

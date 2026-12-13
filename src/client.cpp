@@ -1,3 +1,5 @@
+#include <vector>
+
 #include "game.cpp"
 #include "inc/networking.h"
 #include "raylib.h"
@@ -44,6 +46,7 @@ int main() {
     InitializeRaylib();
 
     Player player = CreatePlayer();
+    std::vector<Bullet> bullets;
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
@@ -55,12 +58,15 @@ int main() {
         UpdatePlayerMovement(player.position, player.velocity, dt);
         UpdateCameraFollow(camera, player.position, mouse, dt);
         UpdatePlayerRotation(player.rotation, player.position, camera, mouse, dt);
+        UpdateBullets(bullets, dt);
+        UpdatePlayerShooting(player, bullets, dt);
 
         BeginDrawing();
         BeginMode2D(camera);
 
         DrawBackground(camera, viewportSize);
         DrawBorderLines();
+        DrawBullets(bullets);
         DrawPlayer(player);
 
         EndMode2D();
