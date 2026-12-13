@@ -5,6 +5,7 @@
 #include <random>
 #include <vector>
 
+#include "inc/networking.h"
 #include "inc/resource_dir.h"
 #include "raylib.h"
 #include "raymath.h"
@@ -74,6 +75,7 @@ struct Bullet {
 };
 
 struct Player {
+    PlayerId id;
     Vector2 position;
     Vector2 velocity = {0.0f, 0.0f};
     float rotation;
@@ -332,7 +334,7 @@ static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
             .zoom = camera::zoom * dpiScale};
 }
 
-static Player CreatePlayer() {
+static Player CreatePlayer(const PlayerId id) {
     Vector2 position = {map::width / 2.0f, map::height / 2.0f};  // TODO: find random spawn position not occupied by another player
 
     std::uniform_real_distribution<float> dist(0.0f, 2.0f * PI);
@@ -340,5 +342,5 @@ static Player CreatePlayer() {
 
     Color color = RED;  // TODO: let user select color or pick random color
 
-    return {.position = position, .rotation = rotation, .color = color};
+    return {.id = id, .position = position, .rotation = rotation, .color = color};
 }

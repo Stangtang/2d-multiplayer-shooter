@@ -14,18 +14,25 @@ using ENetAddress = struct _ENetAddress;
 using ENetHost = struct _ENetHost;
 using ENetPeer = struct _ENetPeer;
 
+using PlayerId = std::uint32_t;
+inline constexpr PlayerId invalidPlayerId = 0;
+
 // functions automatically register a cleanup callback with std::atexit
 bool InitializeENet();
 ENetHost* CreateServerHost();
 ENetHost* CreateClientHost();
+
+bool SendPlayerId(ENetPeer& peer, PlayerId id);
 const ENetAddress* ResolveServerAddress();
 ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
-bool WaitForServerConnection(ENetHost& host, ENetPeer& peer);
+PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);
+bool ServiceClientNetwork(ENetHost& host);
+void DisconnectFromServer(ENetPeer& peer);
 
 namespace server {
 inline constexpr const char* host_name = "127.0.0.1";
 inline constexpr std::uint16_t port = 9999;
-inline constexpr std::size_t max_peers = 32;
+inline constexpr std::size_t max_peers = 8;
 inline constexpr std::size_t channels = 1;
 inline constexpr std::uint32_t incoming_bandwidth = 0;
 inline constexpr std::uint32_t outgoing_bandwidth = 0;

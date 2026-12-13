@@ -2,7 +2,7 @@
 #include "inc/networking.h"
 #include "raylib.h"
 
-static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
+static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
@@ -18,37 +18,45 @@ static void InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
         TraceLog(LOG_FATAL, logMessages::serverAddressResolutionFailed);
     }
 
-    peer = InitiateServerConnection(*client, *address);
-    if (!peer) {
-        TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
-    }
+    for (int attempt = 0; attempt <= client::serverConnectionRetries; ++attempt) {
+        if (attempt > 0) {
+            TraceLog(LOG_WARNING, "%s Retrying... (%d)", logMessages::serverConnectionFailed, attempt);
+        }
+        peer = InitiateServerConnection(*client, *address);
+        if (!peer) {
+            TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
+        }
 
-    bool connected = WaitForServerConnection(*client, *peer);
-    for (std::uint8_t retry = 1; !connected && retry <= client::serverConnectionRetries; ++retry) {
-        TraceLog(LOG_WARNING, "%s Retrying... (%d)",
-                 logMessages::serverConnectionFailed, retry);
-        connected = WaitForServerConnection(*client, *peer);
+        const PlayerId id = WaitForServerConnection(*client, *peer);
+        if (id != invalidPlayerId) {
+            TraceLog(LOG_INFO, "%s Player ID %u.", logMessages::serverConnectionSucceeded, static_cast<unsigned>(id));
+            return id;
+        }
     }
-
-    if (connected) {
-        TraceLog(LOG_INFO, logMessages::serverConnectionSucceeded);
-    } else {
-        TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
-    }
+    TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
+    std::exit(EXIT_FAILURE);
 }
 
 int main() {
     ENetHost* client;
-    ENetPeer* peer;
-    InitializeNetworking(client, peer);
+    static ENetPeer* peer;
+    const PlayerId playerId = InitializeNetworking(client, peer);
+    std::atexit([] { DisconnectFromServer(*peer); });
+
     InitializeRaylib();
 
-    Player player = CreatePlayer();
+    Player player = CreatePlayer(playerId);
+    SetWindowTitle(TextFormat("%s - Player %u", window::title, static_cast<unsigned>(player.id)));
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
 
     while (!WindowShouldClose()) {  // run loop until user presses Escape or clicks the close button on the window
+        if (!ServiceClientNetwork(*client)) {
+            TraceLog(LOG_WARNING, "Lost connection to the ENet server.");
+            break;
+        }
+
         const float dt = GetFrameTime();
         const Vector2 mouse = GetMouseViewportPosition(viewportSize);
 
