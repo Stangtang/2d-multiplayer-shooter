@@ -37,9 +37,9 @@ constexpr float zoom = 1.00f;
 }  // namespace camera
 
 namespace player {
-constexpr float gunOffset = 15.0f;  // distance from player center to back of gun
-constexpr float gunWidth = 10.0f;
-constexpr float gunLength = 20.0f;
+constexpr float gunOffset = 18.0f;  // distance from player center to back of gun
+constexpr float gunWidth = 8.0f;
+constexpr float gunLength = 15.0f;
 
 constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
@@ -54,7 +54,7 @@ constexpr int flatEdgeWidthCells = 4;
 namespace bullet {
 constexpr float radius = 4.0f;
 constexpr float halfLength = 12.0f;  // includes the rounded ends
-constexpr float speed = 700.0f;
+constexpr float speed = 750.0f;
 constexpr float cooldown = 0.15f;
 }  // namespace bullet
 
