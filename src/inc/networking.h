@@ -8,14 +8,33 @@
 #include <cstdint>
 #include <ranges>
 #include <string_view>
+#include <vector>
 
 // avoid name collisions
 using ENetAddress = struct _ENetAddress;
 using ENetHost = struct _ENetHost;
 using ENetPeer = struct _ENetPeer;
+using ENetPacket = struct _ENetPacket;
 
 using PlayerId = std::uint32_t;
 inline constexpr PlayerId invalidPlayerId = 0;
+inline constexpr std::uint32_t positionIntervalMs = 50;  // 20 updates per second
+
+struct PlayerPose {
+    float x;
+    float y;
+    float rotation;
+};
+
+struct NetworkPlayer {
+    PlayerId id;
+    PlayerPose pose;
+};
+
+struct PlayerSnapshot {
+    std::uint32_t tick = 0;
+    std::vector<NetworkPlayer> players;
+};
 
 // functions automatically register a cleanup callback with std::atexit
 bool InitializeENet();
@@ -23,10 +42,14 @@ ENetHost* CreateServerHost();
 ENetHost* CreateClientHost();
 
 bool SendPlayerId(ENetPeer& peer, PlayerId id);
+bool ReadPlayerPosition(const ENetPacket& packet, PlayerPose& pose);
+bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot);
+
 const ENetAddress* ResolveServerAddress();
 ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
 PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);
-bool ServiceClientNetwork(ENetHost& host);
+bool SendPlayerPosition(ENetPeer& peer, const PlayerPose& pose);
+bool ServiceClientNetwork(ENetHost& host, PlayerSnapshot& latestSnapshot);
 void DisconnectFromServer(ENetPeer& peer);
 
 namespace server {

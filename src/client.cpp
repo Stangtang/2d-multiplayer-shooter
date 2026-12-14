@@ -37,6 +37,15 @@ static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
     std::exit(EXIT_FAILURE);
 }
 
+static void LogSnapshot(const PlayerSnapshot& snapshot) {
+    TraceLog(LOG_INFO, "Server snapshot %u (%u players)", static_cast<unsigned>(snapshot.tick),
+             static_cast<unsigned>(snapshot.players.size()));
+    for (const auto& player : snapshot.players) {
+        TraceLog(LOG_INFO, "Player %u  x=%.2f  y=%.2f  rotation=%.3f",
+                 static_cast<unsigned>(player.id), player.pose.x, player.pose.y, player.pose.rotation);
+    }
+}
+
 int main() {
     ENetHost* client;
     static ENetPeer* peer;
@@ -46,13 +55,16 @@ int main() {
     InitializeRaylib();
 
     Player player = CreatePlayer(playerId);
+    PlayerSnapshot latestSnapshot;
+    constexpr float sendInterval = positionIntervalMs / 1000.0f;
+    float sendTimer = sendInterval;  // send the initial position on the first frame
     SetWindowTitle(TextFormat("%s - Player %u", window::title, static_cast<unsigned>(player.id)));
 
     const Vector2 viewportSize{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
     Camera2D camera = CreateCamera(player.position, viewportSize);
 
     while (!WindowShouldClose()) {  // run loop until user presses Escape or clicks the close button on the window
-        if (!ServiceClientNetwork(*client)) {
+        if (!ServiceClientNetwork(*client, latestSnapshot)) {
             TraceLog(LOG_WARNING, "Lost connection to the ENet server.");
             break;
         }
@@ -63,6 +75,18 @@ int main() {
         UpdatePlayerMovement(player.position, player.velocity, dt);
         UpdateCameraFollow(camera, player.position, mouse, dt);
         UpdatePlayerRotation(player.rotation, player.position, camera, mouse, dt);
+
+        sendTimer += dt;
+        if (sendTimer >= sendInterval) {
+            sendTimer = std::fmod(sendTimer, sendInterval);
+            if (!SendPlayerPosition(*peer, {player.position.x, player.position.y, player.rotation})) {
+                TraceLog(LOG_WARNING, "Failed to send player position.");
+            }
+        }
+        if (IsKeyPressed(controls::logSnapshot)) {
+            LogSnapshot(latestSnapshot);
+        }
+
         UpdateBullets(player.bullets, dt);
         UpdatePlayerShooting(player, player.bullets, dt);
 

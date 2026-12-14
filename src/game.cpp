@@ -7,6 +7,7 @@
 
 #include "inc/networking.h"
 #include "inc/resource_dir.h"
+#include "inc/world.h"
 #include "raylib.h"
 #include "raymath.h"
 #include "rlgl.h"
@@ -19,9 +20,6 @@ constexpr Color iconColor = RED;  // TODO: pick random icon color on launch
 }  // namespace window
 
 namespace map {
-constexpr int width = 1200;
-constexpr int height = 640;
-
 constexpr int tileSize = 40;
 constexpr Color tileColor1 = WHITE;
 constexpr Color tileColor2 = LIGHTGRAY;
@@ -39,8 +37,7 @@ constexpr float zoom = 1.00f;
 }  // namespace camera
 
 namespace player {
-constexpr float radius = 25.0f;
-constexpr float gunOffset = 15.0f;  // distance from the player center to the back of the gun
+constexpr float gunOffset = 15.0f;  // distance from player center to back of gun
 constexpr float gunWidth = 10.0f;
 constexpr float gunLength = 20.0f;
 
@@ -67,6 +64,7 @@ constexpr int moveLeft = KEY_A;
 constexpr int moveDown = KEY_S;
 constexpr int moveUp = KEY_W;
 constexpr int shoot = MOUSE_BUTTON_LEFT;
+constexpr int logSnapshot = KEY_F3;
 }  // namespace controls
 
 struct Bullet {
