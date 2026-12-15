@@ -42,8 +42,13 @@ static void LogSnapshot(const PlayerSnapshot& snapshot) {
     TraceLog(LOG_INFO, "Server snapshot %u (%u players)", static_cast<unsigned>(snapshot.tick),
              static_cast<unsigned>(snapshot.players.size()));
     for (const auto& player : snapshot.players) {
-        TraceLog(LOG_INFO, "Player %u  x=%.2f  y=%.2f  rotation=%.3f",
-                 static_cast<unsigned>(player.id), player.pose.x, player.pose.y, player.pose.rotation);
+        TraceLog(LOG_INFO, "Player %u  x=%.2f  y=%.2f  rotation=%.3f%s",
+                 static_cast<unsigned>(player.id), player.pose.x, player.pose.y, player.pose.rotation,
+                 player.hit ? "  HIT" : "");
+    }
+    for (const auto& shot : snapshot.bullets) {
+        TraceLog(LOG_INFO, "Bullet %u  owner=%u  x=%.2f  y=%.2f", static_cast<unsigned>(shot.id),
+                 static_cast<unsigned>(shot.ownerId), shot.x, shot.y);
     }
 }
 
@@ -79,18 +84,14 @@ int main() {
         UpdatePlayerRotation(player.rotation, player.position, camera, mouse, dt);
 
         sendTimer += dt;
-        if (sendTimer >= sendInterval) {
-            sendTimer = std::fmod(sendTimer, sendInterval);
-            if (!SendPlayerPosition(*peer, {player.position.x, player.position.y, player.rotation})) {
-                TraceLog(LOG_WARNING, "Failed to send player position.");
+        const bool fire = RequestShot(player, dt);
+        if (fire || sendTimer >= sendInterval) {
+            if (sendTimer >= sendInterval) sendTimer = std::fmod(sendTimer, sendInterval);
+            if (!SendPlayerInput(*peer, {player.position.x, player.position.y, player.rotation}, fire)) {
+                TraceLog(LOG_WARNING, "Failed to send player input.");
             }
         }
-        if (IsKeyPressed(controls::logSnapshot)) {
-            LogSnapshot(snapshots.Latest());
-        }
-
-        UpdateBullets(player.bullets, dt);
-        UpdatePlayerShooting(player, player.bullets, dt);
+        if (IsKeyPressed(controls::logSnapshot)) LogSnapshot(snapshots.Latest());
 
         BeginDrawing();
         BeginMode2D(camera);
@@ -98,17 +99,19 @@ int main() {
         DrawBackground(camera, viewportSize);
         DrawBorderLines();
         for (const auto& remote : snapshots.Latest().players) {
-            if (remote.id == player.id) {
-                continue;
-            }
-            DrawRemotePlayer(remote.id, snapshots.Sample(remote));
+            if (remote.id == player.id) continue;
+            DrawRemotePlayer(remote.id, snapshots.Sample(remote), snapshots.WasHit(remote.id));
         }
-        DrawBullets(player.bullets);
-        DrawPlayer(player.position, player.rotation, player.color);
+        for (const auto& shot : snapshots.Playback().bullets) {
+            // disconnect takes effect immediately even with older frames buffered
+            const auto& players = snapshots.Latest().players;
+            if (std::ranges::find(players, shot.ownerId, &NetworkPlayer::id) != players.end()) {
+                DrawBullet(snapshots.Sample(shot));
+            }
+        }
+        DrawPlayer(player.position, player.rotation, snapshots.WasHit(player.id) ? hitColor : player.color);
 
         EndMode2D();
         EndDrawing();
     }
-
-    DisconnectFromServer(*peer);
 }

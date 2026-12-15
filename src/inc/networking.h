@@ -19,6 +19,8 @@ using ENetPacket = struct _ENetPacket;
 using PlayerId = std::uint32_t;
 inline constexpr PlayerId invalidPlayerId = 0;
 inline constexpr std::uint32_t positionIntervalMs = 50;  // 20 updates per second
+inline constexpr std::uint8_t protocolVersion = 2;
+inline constexpr std::uint32_t connectionTimeoutMs = 5000;
 
 struct PlayerPose {
     float x;
@@ -29,11 +31,20 @@ struct PlayerPose {
 struct NetworkPlayer {
     PlayerId id;
     PlayerPose pose;
+    bool hit = false;
+};
+
+struct NetworkBullet {
+    std::uint32_t id;
+    PlayerId ownerId;
+    float x, y;
+    float dx, dy;  // unit direction
 };
 
 struct PlayerSnapshot {
     std::uint32_t tick = 0;
     std::vector<NetworkPlayer> players;
+    std::vector<NetworkBullet> bullets;
 };
 
 class SnapshotBuffer;
@@ -44,13 +55,13 @@ ENetHost* CreateServerHost();
 ENetHost* CreateClientHost();
 
 bool SendPlayerId(ENetPeer& peer, PlayerId id);
-bool ReadPlayerPosition(const ENetPacket& packet, PlayerPose& pose);
+bool ReadPlayerInput(const ENetPacket& packet, PlayerPose& pose, bool& fire);
 bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot);
 
 const ENetAddress* ResolveServerAddress();
-ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);  // returns invalidPlayerId and releases peer if handshake fails
-bool SendPlayerPosition(ENetPeer& peer, const PlayerPose& pose);
+ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);  // returns invalidPlayerId and releases peer if handshake fails
+PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);
+bool SendPlayerInput(ENetPeer& peer, const PlayerPose& pose, bool fire);
 bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots);
 void DisconnectFromServer(ENetPeer& peer);
 
@@ -58,6 +69,7 @@ namespace server {
 inline constexpr const char* host_name = "127.0.0.1";
 inline constexpr std::uint16_t port = 9999;
 inline constexpr std::size_t max_peers = 8;
+inline constexpr std::size_t max_bullets = max_peers * 16;
 inline constexpr std::size_t channels = 1;
 inline constexpr std::uint32_t incoming_bandwidth = 0;
 inline constexpr std::uint32_t outgoing_bandwidth = 0;

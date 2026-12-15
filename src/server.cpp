@@ -1,56 +1,79 @@
-#include <array>
 #include <cstdlib>
 #include <iostream>
-#include <optional>
 
 #include "inc/enet.h"
-#include "inc/networking.h"
+#include "inc/server_world.h"
 
-struct ConnectedPlayer {
-    PlayerId id = invalidPlayerId;
-    std::optional<PlayerPose> pose;  // empty until first valid position arrives
-};
+static void RemovePlayer(server::World& world, ENetPeer& peer) {
+    const auto slot = peer.incomingPeerID;
+    const PlayerId id = world.Player(slot).id;
+    if (id == invalidPlayerId) return;
+    world.Leave(slot);
+    std::cout << "Player " << id << " disconnected." << std::endl;
+}
 
 int main() {
     if (!InitializeENet()) {
         std::cerr << logMessages::enetInitializationFailed << '\n';
-        std::exit(EXIT_FAILURE);
+        return EXIT_FAILURE;
     }
 
-    ENetHost* server = CreateServerHost();
-    if (!server) {
+    ENetHost* host = CreateServerHost();
+    if (!host) {
         std::cerr << logMessages::serverHostCreationFailed << '\n';
-        std::exit(EXIT_FAILURE);
+        return EXIT_FAILURE;
     }
 
-    // assign fresh ID each time a slot connects (ENet reuses peer slots)
-    std::array<ConnectedPlayer, server::max_peers> players{};
+    server::World world;
     PlayerId nextPlayerId = 1;
     std::cout << "Listening on UDP port " << server::port << std::endl;
 
     PlayerSnapshot snapshot;
-    snapshot.players.reserve(players.size());
-    auto lastBroadcast = enet_time_get();
+    snapshot.players.reserve(server::max_peers);
+    auto lastUpdate = enet_time_get();
+    // integer accumulation keeps 60 Hz exact despite millisecond clock resolution
+    std::uint32_t accumulated = 0;
+    constexpr auto stepsPerSnapshot = server::simulationHz * positionIntervalMs / 1000;
+    static_assert(stepsPerSnapshot > 0 && server::simulationHz * positionIntervalMs % 1000 == 0);
+    std::uint32_t steps = 0;
     ENetEvent event{};
     while (true) {
-        // check the clock even under constant traffic and skip missed ticks after a stall
         const auto now = enet_time_get();
-        const auto elapsed = now - lastBroadcast;
-        if (elapsed >= positionIntervalMs) {
-            lastBroadcast = now - elapsed % positionIntervalMs;
-            snapshot.tick += elapsed / positionIntervalMs;
-            snapshot.players.clear();
-            for (const auto& player : players) {
-                if (player.pose) snapshot.players.push_back({player.id, *player.pose});
+        const auto elapsed = now - lastUpdate;
+        lastUpdate = now;
+        auto waitMs = server::event_idle_timeout_ms;
+        if (host->connectedPeers) {
+            // bound catch-up after a long stall
+            // two seconds exceeds a map crossing
+            accumulated += std::min<enet_uint32>(elapsed, 2000) * server::simulationHz;
+            if (accumulated >= 1000) {
+                for (std::size_t slot = 0; slot < server::max_peers; ++slot) {
+                    const auto& p = world.Player(slot);
+                    if (p.id != invalidPlayerId && now - p.lastInputMs >= connectionTimeoutMs) {
+                        RemovePlayer(world, host->peers[slot]);
+                        enet_peer_disconnect_now(&host->peers[slot], 0);
+                    }
+                }
             }
-            if (server->connectedPeers && !BroadcastPlayerSnapshot(*server, snapshot)) {
-                std::cerr << "Failed to broadcast player positions.\n";
+            while (accumulated >= 1000) {
+                accumulated -= 1000;
+                world.Step();
+                ++steps;
             }
+            if (steps >= stepsPerSnapshot) {
+                snapshot.tick += steps / stepsPerSnapshot;
+                steps %= stepsPerSnapshot;
+                world.FillSnapshot(snapshot);
+                if (!BroadcastPlayerSnapshot(*host, snapshot)) {
+                    std::cerr << "Failed to broadcast world snapshot.\n";
+                }
+            }
+            waitMs = (1000 - accumulated + server::simulationHz - 1) / server::simulationHz;
+        } else {
+            accumulated = steps = 0;
         }
 
-        const auto waitMs = server->connectedPeers ? positionIntervalMs - (now - lastBroadcast)
-                                                   : server::event_idle_timeout_ms;
-        const int result = enet_host_service(server, &event, waitMs);
+        const int result = enet_host_service(host, &event, waitMs);
         if (result < 0) {
             std::cerr << "Failed to service the ENet server.\n";
             return EXIT_FAILURE;
@@ -59,32 +82,27 @@ int main() {
 
         switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT: {
-                if (nextPlayerId == invalidPlayerId || !SendPlayerId(*event.peer, nextPlayerId)) {
-                    std::cerr << "Unable to assign a player ID.\n";
+                if (event.data != protocolVersion || nextPlayerId == invalidPlayerId ||
+                    !SendPlayerId(*event.peer, nextPlayerId)) {
+                    std::cerr << "Incompatible client or unable to assign a player ID.\n";
                     enet_peer_disconnect_now(event.peer, 0);
                     break;
                 }
-                players[event.peer->incomingPeerID] = {nextPlayerId, std::nullopt};
+                world.Join(event.peer->incomingPeerID, nextPlayerId, enet_time_get());
+                if (host->connectedPeers == 1) lastUpdate = enet_time_get();
                 std::cout << "Player " << nextPlayerId << " connected." << std::endl;
                 ++nextPlayerId;
                 break;
             }
             case ENET_EVENT_TYPE_DISCONNECT:
-                [[fallthrough]];
-            case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT: {
-                auto& player = players[event.peer->incomingPeerID];
-                if (player.id != invalidPlayerId) {
-                    std::cout << "Player " << player.id << " disconnected." << std::endl;
-                    player = {};
-                }
+            case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+                RemovePlayer(world, *event.peer);
                 break;
-            }
             case ENET_EVENT_TYPE_RECEIVE: {
-                auto& player = players[event.peer->incomingPeerID];
                 PlayerPose pose;
-                if (player.id != invalidPlayerId && event.channelID == 0 &&
-                    ReadPlayerPosition(*event.packet, pose)) {
-                    player.pose = pose;
+                bool fire;
+                if (event.channelID == 0 && ReadPlayerInput(*event.packet, pose, fire)) {
+                    world.Input(event.peer->incomingPeerID, pose, fire, enet_time_get());
                 }
                 enet_packet_destroy(event.packet);
                 break;

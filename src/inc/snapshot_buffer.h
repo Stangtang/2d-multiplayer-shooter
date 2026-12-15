@@ -13,9 +13,13 @@
 class SnapshotBuffer {
    public:
     void Advance(float dt) {
+        silentSeconds += dt;
+        if (silentSeconds >= 1.0f) frames.clear();  // hide stale objects while waiting for recovery
         ticksBehind = (std::max)(0.0f, ticksBehind - dt * 1000.0f / positionIntervalMs);
         Trim();
     }
+
+    bool TimedOut() const { return silentSeconds >= connectionTimeoutMs / 1000.0f; }
 
     void Push(PlayerSnapshot snapshot) {
         if (!frames.empty()) {
@@ -29,6 +33,7 @@ class SnapshotBuffer {
             }
         }
         if (frames.empty()) ticksBehind = delayTicks;
+        silentSeconds = 0.0f;
         frames.push_back(std::move(snapshot));
         Trim();
     }
@@ -36,6 +41,29 @@ class SnapshotBuffer {
     const PlayerSnapshot& Latest() const {
         static const PlayerSnapshot empty;
         return frames.empty() ? empty : frames.back();
+    }
+
+    // show impacts and bullet removal on the same timeline as remote movement
+    const PlayerSnapshot& Playback() const {
+        return frames.empty() ? Latest() : frames.front();
+    }
+
+    bool WasHit(PlayerId id) const {
+        const auto& players = Playback().players;
+        const auto it = std::ranges::find(players, id, &NetworkPlayer::id);
+        return it != players.end() && it->hit;
+    }
+
+    NetworkBullet Sample(const NetworkBullet& shot) const {
+        if (frames.size() < 2) return shot;
+        const auto& next = frames[1];
+        const auto it = std::ranges::lower_bound(next.bullets, shot.id, {}, &NetworkBullet::id);
+        if (it == next.bullets.end() || it->id != shot.id) return shot;
+        const float age = static_cast<float>(frames.back().tick - frames.front().tick);
+        const float span = static_cast<float>(next.tick - frames.front().tick);
+        const float t = std::clamp((age - ticksBehind) / span, 0.0f, 1.0f);
+        return {shot.id, shot.ownerId, std::lerp(shot.x, it->x, t), std::lerp(shot.y, it->y, t),
+                shot.dx, shot.dy};
     }
 
     // the newest roster controls visibility
@@ -70,6 +98,7 @@ class SnapshotBuffer {
     static constexpr std::uint32_t maxGapTicks = 4;
     std::deque<PlayerSnapshot> frames;
     float ticksBehind = delayTicks;
+    float silentSeconds = 0.0f;
 
     void Trim() {
         // retain just one sample at or before the playback time

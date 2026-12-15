@@ -78,18 +78,22 @@ ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address) {
     return enet_host_connect(&host,
                              &address,
                              client::channels,
-                             0);  // send no data upon connection
+                             protocolVersion);
 }
 
 // wire format uses a one-byte type and big-endian 32-bit values and never raw structs.
 static constexpr std::uint8_t welcomeType = 1;
 static constexpr std::uint8_t positionType = 2;
 static constexpr std::uint8_t snapshotType = 3;
-static constexpr std::size_t welcomeSize = 1 + sizeof(PlayerId);
+static constexpr std::uint8_t fireType = 4;
+static constexpr std::size_t welcomeSize = 2 + sizeof(PlayerId);
 static constexpr std::size_t poseSize = 3 * sizeof(float);
-static constexpr std::size_t snapshotHeaderSize = 2 + sizeof(std::uint32_t);  // type, count, tick
-static constexpr std::size_t playerSize = sizeof(PlayerId) + poseSize;
+// type (1), player count (1), tick (4), bullet count (2)
+static constexpr std::size_t snapshotHeaderSize = 8;
+static constexpr std::size_t playerSize = sizeof(PlayerId) + poseSize + 1;  // hit flag
+static constexpr std::size_t bulletSize = 2 * sizeof(std::uint32_t) + 4 * sizeof(float);
 static_assert(server::max_peers <= 255);
+static_assert(server::max_bullets <= 65535);
 
 static void WriteUint32(std::uint8_t* data, const std::uint32_t value) {
     const std::uint32_t networkValue = ENET_HOST_TO_NET_32(value);
@@ -113,16 +117,16 @@ static bool SendPacket(ENetPeer& peer, const std::uint8_t* data, std::size_t siz
 }
 
 bool SendPlayerId(ENetPeer& peer, const PlayerId id) {
-    std::uint8_t data[welcomeSize] = {welcomeType};
-    WriteUint32(data + 1, id);
+    std::uint8_t data[welcomeSize] = {welcomeType, protocolVersion};
+    WriteUint32(data + 2, id);
     return SendPacket(peer, data, sizeof(data), ENET_PACKET_FLAG_RELIABLE);
 }
 
 static PlayerId ReadPlayerId(const ENetPacket& packet) {
-    if (packet.dataLength != welcomeSize || packet.data[0] != welcomeType) {
+    if (packet.dataLength != welcomeSize || packet.data[0] != welcomeType || packet.data[1] != protocolVersion) {
         return invalidPlayerId;
     }
-    return ReadUint32(packet.data + 1);
+    return ReadUint32(packet.data + 2);
 }
 
 static void WritePose(std::uint8_t* data, const PlayerPose& pose) {
@@ -144,34 +148,60 @@ static bool ReadPose(const std::uint8_t* data, PlayerPose& pose) {
     return true;
 }
 
-bool SendPlayerPosition(ENetPeer& peer, const PlayerPose& pose) {
-    // the server gets the ID from the connection so it is omitted here
-    std::uint8_t data[1 + poseSize] = {positionType};
+bool SendPlayerInput(ENetPeer& peer, const PlayerPose& pose, const bool fire) {
+    // a click carries its own pose so it cannot race a dropped position update
+    // ENet delivers each reliable request once and ordinary movement stays sequenced
+    std::uint8_t data[1 + poseSize] = {fire ? fireType : positionType};
     WritePose(data + 1, pose);
-    // pass 0 for sequenced, unreliable delivery for fresh positions
-    if (!SendPacket(peer, data, sizeof(data), 0)) return false;
+    if (!SendPacket(peer, data, sizeof(data), fire ? ENET_PACKET_FLAG_RELIABLE : 0)) return false;
     enet_host_flush(peer.host);
     return true;
 }
 
-bool ReadPlayerPosition(const ENetPacket& packet, PlayerPose& pose) {
-    return packet.dataLength == 1 + poseSize && packet.data[0] == positionType &&
-           ReadPose(packet.data + 1, pose);
+bool ReadPlayerInput(const ENetPacket& packet, PlayerPose& pose, bool& fire) {
+    if (packet.dataLength != 1 + poseSize) return false;
+    fire = packet.data[0] == fireType;
+    return (fire || packet.data[0] == positionType) && ReadPose(packet.data + 1, pose);
+}
+
+static void WriteBullet(std::uint8_t* data, const NetworkBullet& shot) {
+    WriteUint32(data, shot.id);
+    WriteUint32(data + 4, shot.ownerId);
+    WriteUint32(data + 8, std::bit_cast<std::uint32_t>(shot.x));
+    WriteUint32(data + 12, std::bit_cast<std::uint32_t>(shot.y));
+    WriteUint32(data + 16, std::bit_cast<std::uint32_t>(shot.dx));
+    WriteUint32(data + 20, std::bit_cast<std::uint32_t>(shot.dy));
+}
+
+static NetworkBullet ReadBullet(const std::uint8_t* data) {
+    return {ReadUint32(data), ReadUint32(data + 4),
+            std::bit_cast<float>(ReadUint32(data + 8)), std::bit_cast<float>(ReadUint32(data + 12)),
+            std::bit_cast<float>(ReadUint32(data + 16)), std::bit_cast<float>(ReadUint32(data + 20))};
 }
 
 bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot) {
     const auto count = snapshot.players.size();
-    if (count > server::max_peers) return false;
-    ENetPacket* packet = enet_packet_create(nullptr, snapshotHeaderSize + count * playerSize, 0);
+    const auto shots = snapshot.bullets.size();
+    if (count > server::max_peers || shots > server::max_bullets) return false;
+    const auto size = snapshotHeaderSize + count * playerSize + shots * bulletSize;
+    // new snapshots supersede any missing fragments
+    ENetPacket* packet = enet_packet_create(nullptr, size, ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT);
     if (!packet) return false;
     packet->data[0] = snapshotType;
     packet->data[1] = static_cast<std::uint8_t>(count);
     WriteUint32(packet->data + 2, snapshot.tick);
+    packet->data[6] = static_cast<std::uint8_t>(shots >> 8);
+    packet->data[7] = static_cast<std::uint8_t>(shots);
     auto* record = packet->data + snapshotHeaderSize;
     for (const auto& player : snapshot.players) {
         WriteUint32(record, player.id);
         WritePose(record + sizeof(PlayerId), player.pose);
+        record[playerSize - 1] = player.hit;
         record += playerSize;
+    }
+    for (const auto& shot : snapshot.bullets) {
+        WriteBullet(record, shot);
+        record += bulletSize;
     }
     enet_host_broadcast(&host, 0, packet);  // ENet owns the packet, including when no peers remain.
     enet_host_flush(&host);
@@ -181,7 +211,9 @@ bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot) {
 static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapshots) {
     if (packet.dataLength < snapshotHeaderSize || packet.data[0] != snapshotType) return;
     const std::size_t count = packet.data[1];
-    if (count > server::max_peers || packet.dataLength != snapshotHeaderSize + count * playerSize) return;
+    const std::size_t shots = (packet.data[6] << 8) | packet.data[7];
+    if (count > server::max_peers || shots > server::max_bullets ||
+        packet.dataLength != snapshotHeaderSize + count * playerSize + shots * bulletSize) return;
 
     PlayerSnapshot incoming;
     incoming.tick = ReadUint32(packet.data + 2);
@@ -192,7 +224,20 @@ static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapsho
         PlayerPose pose;
         if (id == invalidPlayerId || !ReadPose(record + sizeof(PlayerId), pose)) return;
         if (std::ranges::find(incoming.players, id, &NetworkPlayer::id) != incoming.players.end()) return;
-        incoming.players.push_back({id, pose});
+        if (record[playerSize - 1] > 1) return;
+        incoming.players.push_back({id, pose, record[playerSize - 1] != 0});
+    }
+    incoming.bullets.reserve(shots);
+    std::uint32_t previousId = 0;
+    for (std::size_t i = 0; i < shots; ++i, record += bulletSize) {
+        const auto shot = ReadBullet(record);
+        const float lengthSq = shot.dx * shot.dx + shot.dy * shot.dy;
+        if (shot.id <= previousId || !(shot.x >= 0 && shot.x <= map::width) ||
+            !(shot.y >= 0 && shot.y <= map::height) || !std::isfinite(lengthSq) ||
+            std::abs(lengthSq - 1.0f) > 0.001f) return;
+        if (std::ranges::find(incoming.players, shot.ownerId, &NetworkPlayer::id) == incoming.players.end()) return;
+        previousId = shot.id;
+        incoming.bullets.push_back(shot);
     }
     // preserve every complete snapshot including multiple arrivals in one frame
     snapshots.Push(std::move(incoming));
@@ -241,7 +286,7 @@ bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots) {
     ENetEvent event{};
     for (;;) {
         const int result = enet_host_service(&host, &event, 0);
-        if (result <= 0) return result == 0;
+        if (result <= 0) return result == 0 && !snapshots.TimedOut();
         if (event.type == ENET_EVENT_TYPE_DISCONNECT ||
             event.type == ENET_EVENT_TYPE_DISCONNECT_TIMEOUT) {
             return false;
@@ -254,5 +299,15 @@ bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots) {
 }
 
 void DisconnectFromServer(ENetPeer& peer) {
-    enet_peer_disconnect_now(&peer, 0);
+    if (peer.state == ENET_PEER_STATE_DISCONNECTED) return;
+    enet_peer_disconnect(&peer, 0);
+    // give the server a bounded chance to acknowledge a normal window close
+    const auto start = enet_time_get();
+    ENetEvent event{};
+    while (peer.state != ENET_PEER_STATE_DISCONNECTED) {
+        const auto elapsed = enet_time_get() - start;
+        if (elapsed >= 250 || enet_host_service(peer.host, &event, 250 - elapsed) <= 0) break;
+        if (event.type == ENET_EVENT_TYPE_RECEIVE) enet_packet_destroy(event.packet);
+    }
+    enet_peer_reset(&peer);
 }

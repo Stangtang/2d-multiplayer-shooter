@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <random>
-#include <vector>
 
 #include "inc/networking.h"
 #include "inc/resource_dir.h"
@@ -37,9 +36,7 @@ constexpr float zoom = 1.00f;
 }  // namespace camera
 
 namespace player {
-constexpr float gunOffset = 18.0f;  // distance from player center to back of gun
 constexpr float gunWidth = 8.0f;
-constexpr float gunLength = 15.0f;
 
 constexpr float acceleration = 2000.0f;
 constexpr float deceleration = acceleration;  // probably best to keep acceleration and deceleration equal so reversing direction feels consistent
@@ -51,12 +48,7 @@ constexpr int gridLengthCells = 14;
 constexpr int flatEdgeWidthCells = 4;
 }  // namespace player
 
-namespace bullet {
-constexpr float radius = 4.0f;
-constexpr float halfLength = 12.0f;  // includes the rounded ends
-constexpr float speed = 750.0f;
-constexpr float cooldown = 0.15f;
-}  // namespace bullet
+constexpr Color hitColor{255, 179, 30, 255};
 
 namespace controls {
 constexpr int moveRight = KEY_D;
@@ -67,11 +59,6 @@ constexpr int shoot = MOUSE_BUTTON_LEFT;
 constexpr int logSnapshot = KEY_F3;
 }  // namespace controls
 
-struct Bullet {
-    Vector2 position;
-    Vector2 velocity;
-};
-
 struct Player {
     PlayerId id;
     Vector2 position;
@@ -79,7 +66,6 @@ struct Player {
     float rotation;
     Color color;
     float shotCooldown = 0.0f;
-    std::vector<Bullet> bullets;
 };
 
 static void UpdatePlayerMovement(Vector2& position, Vector2& velocity, const float dt) {
@@ -148,51 +134,21 @@ static void UpdatePlayerRotation(float& rotation, const Vector2 position, const 
     rotation = std::remainder(rotation + delta * blend, fullTurn);
 }
 
-static Vector2 GetBulletCapOffset(const Bullet& shot) {
-    return Vector2Scale(Vector2Normalize(shot.velocity), bullet::halfLength - bullet::radius);
+static bool RequestShot(Player& player, const float dt) {
+    player.shotCooldown = std::fmax(0.0f, player.shotCooldown - dt);
+    if (player.shotCooldown > 0.0f || !IsMouseButtonDown(controls::shoot)) return false;
+    player.shotCooldown = bullet::cooldownMs / 1000.0f;
+    return true;
 }
 
-static bool IsBulletInsideMap(const Bullet& shot) {
-    const Vector2 offset = GetBulletCapOffset(shot);
-    const float halfWidth = std::abs(offset.x) + bullet::radius;
-    const float halfHeight = std::abs(offset.y) + bullet::radius;
-    return shot.position.x >= halfWidth && shot.position.x <= map::width - halfWidth &&
-           shot.position.y >= halfHeight && shot.position.y <= map::height - halfHeight;
-}
-
-static void UpdateBullets(std::vector<Bullet>& bullets, const float dt) {
-    for (Bullet& shot : bullets) {
-        shot.position = Vector2Add(shot.position, Vector2Scale(shot.velocity, dt));
-    }
-
-    std::erase_if(bullets, [](const Bullet& shot) {
-        return !IsBulletInsideMap(shot);
-    });
-}
-
-static void UpdatePlayerShooting(Player& shooter, std::vector<Bullet>& bullets, const float dt) {
-    shooter.shotCooldown = std::fmax(0.0f, shooter.shotCooldown - dt);
-    if (shooter.shotCooldown > 0.0f || !IsMouseButtonDown(controls::shoot)) return;
-
-    const Vector2 direction{std::cos(shooter.rotation), std::sin(shooter.rotation)};
-    constexpr float spawnOffset = player::gunOffset + player::gunLength + bullet::halfLength;
-    const Vector2 center = Vector2Add(shooter.position, Vector2Scale(direction, spawnOffset));
-    const Bullet shot{center, Vector2Scale(direction, bullet::speed)};
-    if (!IsBulletInsideMap(shot)) return;
-
-    bullets.push_back(shot);
-    shooter.shotCooldown = bullet::cooldown;
-}
-
-static void DrawBullets(const std::vector<Bullet>& bullets) {
-    for (const Bullet& shot : bullets) {
-        const Vector2 offset = GetBulletCapOffset(shot);
-        const Vector2 rear = Vector2Subtract(shot.position, offset);
-        const Vector2 front = Vector2Add(shot.position, offset);
-        DrawLineEx(rear, front, 2.0f * bullet::radius, BLACK);
-        DrawCircleV(rear, bullet::radius, BLACK);
-        DrawCircleV(front, bullet::radius, BLACK);
-    }
+static void DrawBullet(const NetworkBullet& shot) {
+    const Vector2 center{shot.x, shot.y};
+    const Vector2 offset{shot.dx * bullet::capOffset, shot.dy * bullet::capOffset};
+    const Vector2 rear = Vector2Subtract(center, offset);
+    const Vector2 front = Vector2Add(center, offset);
+    DrawLineEx(rear, front, 2.0f * bullet::radius, BLACK);
+    DrawCircleV(rear, bullet::radius, BLACK);
+    DrawCircleV(front, bullet::radius, BLACK);
 }
 
 static void DrawBackground(const Camera2D& camera, const Vector2 viewportSize) {
@@ -279,8 +235,8 @@ static void DrawPlayer(const Vector2 position, const float rotation, const Color
     rlPopMatrix();
 }
 
-static void DrawRemotePlayer(const PlayerId id, const PlayerPose& pose) {
-    DrawPlayer({pose.x, pose.y}, pose.rotation, BLUE);
+static void DrawRemotePlayer(const PlayerId id, const PlayerPose& pose, const bool hit) {
+    DrawPlayer({pose.x, pose.y}, pose.rotation, hit ? hitColor : BLUE);
 
     // keep the ID upright and visible when players share starting position
     constexpr int fontSize = 20;
