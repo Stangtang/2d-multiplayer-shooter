@@ -36,6 +36,8 @@ struct PlayerSnapshot {
     std::vector<NetworkPlayer> players;
 };
 
+class SnapshotBuffer;
+
 // functions automatically register a cleanup callback with std::atexit
 bool InitializeENet();
 ENetHost* CreateServerHost();
@@ -47,9 +49,9 @@ bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot);
 
 const ENetAddress* ResolveServerAddress();
 ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);
+PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);  // returns invalidPlayerId and releases peer if handshake fails
 bool SendPlayerPosition(ENetPeer& peer, const PlayerPose& pose);
-bool ServiceClientNetwork(ENetHost& host, PlayerSnapshot& latestSnapshot);
+bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots);
 void DisconnectFromServer(ENetPeer& peer);
 
 namespace server {

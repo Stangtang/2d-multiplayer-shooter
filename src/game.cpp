@@ -268,15 +268,29 @@ static void DrawPlayerCircle(const Vector2 center, const Color fillColor) {
     }
 }
 
-static void DrawPlayer(const Player& player) {
+static void DrawPlayer(const Vector2 position, const float rotation, const Color color) {
     rlPushMatrix();
-    rlTranslatef(player.position.x, player.position.y, 0.0f);
-    rlRotatef(player.rotation * RAD2DEG, 0.0f, 0.0f, 1.0f);
+    rlTranslatef(position.x, position.y, 0.0f);
+    rlRotatef(rotation * RAD2DEG, 0.0f, 0.0f, 1.0f);
 
-    DrawPlayerCircle({0.0f, 0.0f}, player.color);
+    DrawPlayerCircle({0.0f, 0.0f}, color);
     DrawRectangleRec({player::gunOffset, -player::gunWidth * 0.5f, player::gunLength, player::gunWidth}, BLACK);
 
     rlPopMatrix();
+}
+
+static void DrawRemotePlayer(const PlayerId id, const PlayerPose& pose) {
+    DrawPlayer({pose.x, pose.y}, pose.rotation, BLUE);
+
+    // keep the ID upright and visible when players share starting position
+    constexpr int fontSize = 20;
+    constexpr Color labelColor{23, 52, 88, 240};
+    const char* text = TextFormat("P%u", static_cast<unsigned>(id));
+    const int width = MeasureText(text, fontSize);
+    const int x = static_cast<int>(std::round(pose.x)) - width / 2;
+    const int y = static_cast<int>(std::round(pose.y - player::radius)) - fontSize - 14;
+    DrawRectangle(x - 5, y - 2, width + 10, fontSize + 4, labelColor);
+    DrawText(text, x, y, fontSize, WHITE);
 }
 
 static void SetWindowIcon() {

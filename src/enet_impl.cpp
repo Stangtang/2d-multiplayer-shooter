@@ -7,6 +7,7 @@
 #define ENET_IMPLEMENTATION
 #include "inc/enet.h"
 #include "inc/networking.h"
+#include "inc/snapshot_buffer.h"
 #include "inc/world.h"
 
 // return true on success and false on failure
@@ -147,7 +148,7 @@ bool SendPlayerPosition(ENetPeer& peer, const PlayerPose& pose) {
     // the server gets the ID from the connection so it is omitted here
     std::uint8_t data[1 + poseSize] = {positionType};
     WritePose(data + 1, pose);
-    // 0 - sequenced, unreliable delivery for fresh positions
+    // pass 0 for sequenced, unreliable delivery for fresh positions
     if (!SendPacket(peer, data, sizeof(data), 0)) return false;
     enet_host_flush(peer.host);
     return true;
@@ -172,12 +173,12 @@ bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot) {
         WritePose(record + sizeof(PlayerId), player.pose);
         record += playerSize;
     }
-    enet_host_broadcast(&host, 0, packet);  // ENet owns the packet including when no peers remain
+    enet_host_broadcast(&host, 0, packet);  // ENet owns the packet, including when no peers remain.
     enet_host_flush(&host);
     return true;
 }
 
-static void ReadPlayerSnapshot(const ENetPacket& packet, PlayerSnapshot& latest) {
+static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapshots) {
     if (packet.dataLength < snapshotHeaderSize || packet.data[0] != snapshotType) return;
     const std::size_t count = packet.data[1];
     if (count > server::max_peers || packet.dataLength != snapshotHeaderSize + count * playerSize) return;
@@ -193,8 +194,8 @@ static void ReadPlayerSnapshot(const ENetPacket& packet, PlayerSnapshot& latest)
         if (std::ranges::find(incoming.players, id, &NetworkPlayer::id) != incoming.players.end()) return;
         incoming.players.push_back({id, pose});
     }
-    // commit only complete snapshots, absent players automatically disappear
-    latest = std::move(incoming);
+    // preserve every complete snapshot including multiple arrivals in one frame
+    snapshots.Push(std::move(incoming));
 }
 
 PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer) {
@@ -236,7 +237,7 @@ PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer) {
     return invalidPlayerId;
 }
 
-bool ServiceClientNetwork(ENetHost& host, PlayerSnapshot& latestSnapshot) {
+bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots) {
     ENetEvent event{};
     for (;;) {
         const int result = enet_host_service(&host, &event, 0);
@@ -246,7 +247,7 @@ bool ServiceClientNetwork(ENetHost& host, PlayerSnapshot& latestSnapshot) {
             return false;
         }
         if (event.type == ENET_EVENT_TYPE_RECEIVE) {
-            if (event.channelID == 0) ReadPlayerSnapshot(*event.packet, latestSnapshot);
+            if (event.channelID == 0) ReadPlayerSnapshot(*event.packet, snapshots);
             enet_packet_destroy(event.packet);
         }
     }

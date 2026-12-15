@@ -1,5 +1,6 @@
 #include "game.cpp"
 #include "inc/networking.h"
+#include "inc/snapshot_buffer.h"
 #include "raylib.h"
 
 static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
@@ -55,7 +56,7 @@ int main() {
     InitializeRaylib();
 
     Player player = CreatePlayer(playerId);
-    PlayerSnapshot latestSnapshot;
+    SnapshotBuffer snapshots;
     constexpr float sendInterval = positionIntervalMs / 1000.0f;
     float sendTimer = sendInterval;  // send the initial position on the first frame
     SetWindowTitle(TextFormat("%s - Player %u", window::title, static_cast<unsigned>(player.id)));
@@ -64,12 +65,13 @@ int main() {
     Camera2D camera = CreateCamera(player.position, viewportSize);
 
     while (!WindowShouldClose()) {  // run loop until user presses Escape or clicks the close button on the window
-        if (!ServiceClientNetwork(*client, latestSnapshot)) {
+        const float dt = GetFrameTime();
+        snapshots.Advance(dt);
+        if (!ServiceClientNetwork(*client, snapshots)) {
             TraceLog(LOG_WARNING, "Lost connection to the ENet server.");
             break;
         }
 
-        const float dt = GetFrameTime();
         const Vector2 mouse = GetMouseViewportPosition(viewportSize);
 
         UpdatePlayerMovement(player.position, player.velocity, dt);
@@ -84,7 +86,7 @@ int main() {
             }
         }
         if (IsKeyPressed(controls::logSnapshot)) {
-            LogSnapshot(latestSnapshot);
+            LogSnapshot(snapshots.Latest());
         }
 
         UpdateBullets(player.bullets, dt);
@@ -95,10 +97,18 @@ int main() {
 
         DrawBackground(camera, viewportSize);
         DrawBorderLines();
+        for (const auto& remote : snapshots.Latest().players) {
+            if (remote.id == player.id) {
+                continue;
+            }
+            DrawRemotePlayer(remote.id, snapshots.Sample(remote));
+        }
         DrawBullets(player.bullets);
-        DrawPlayer(player);
+        DrawPlayer(player.position, player.rotation, player.color);
 
         EndMode2D();
         EndDrawing();
     }
+
+    DisconnectFromServer(*peer);
 }
