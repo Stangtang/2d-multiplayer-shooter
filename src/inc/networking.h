@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <ranges>
 #include <string_view>
 #include <vector>
@@ -17,10 +18,18 @@ using ENetPeer = struct _ENetPeer;
 using ENetPacket = struct _ENetPacket;
 
 using PlayerId = std::uint32_t;
+using ColorIndex = std::uint8_t;
+inline constexpr int playerColorCount = 12;
 inline constexpr PlayerId invalidPlayerId = 0;
 inline constexpr std::uint32_t positionIntervalMs = 50;  // 20 updates per second
-inline constexpr std::uint8_t protocolVersion = 2;
+inline constexpr std::uint8_t protocolVersion = 3;
 inline constexpr std::uint32_t connectionTimeoutMs = 5000;
+
+// ENet passes this 32-bit value to the server on connect
+// the low byte is the color
+inline constexpr std::uint32_t ConnectData(ColorIndex colorIndex) {
+    return (std::uint32_t{protocolVersion} << 8) | colorIndex;
+}
 
 struct PlayerPose {
     float x;
@@ -32,6 +41,7 @@ struct NetworkPlayer {
     PlayerId id;
     PlayerPose pose;
     bool hit = false;
+    ColorIndex colorIndex = 0;
 };
 
 struct NetworkBullet {
@@ -59,8 +69,8 @@ bool ReadPlayerInput(const ENetPacket& packet, PlayerPose& pose, bool& fire);
 bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot);
 
 const ENetAddress* ResolveServerAddress();
-ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address);  // returns invalidPlayerId and releases peer if handshake fails
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer);
+ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address, ColorIndex colorIndex);
+PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting);
 bool SendPlayerInput(ENetPeer& peer, const PlayerPose& pose, bool fire);
 bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots);
 void DisconnectFromServer(ENetPeer& peer);

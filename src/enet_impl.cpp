@@ -74,11 +74,11 @@ const ENetAddress* ResolveServerAddress() {
     return &address;
 }
 
-ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address) {
+ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address, ColorIndex colorIndex) {
     return enet_host_connect(&host,
                              &address,
                              client::channels,
-                             protocolVersion);
+                             ConnectData(colorIndex));
 }
 
 // wire format uses a one-byte type and big-endian 32-bit values and never raw structs.
@@ -90,7 +90,9 @@ static constexpr std::size_t welcomeSize = 2 + sizeof(PlayerId);
 static constexpr std::size_t poseSize = 3 * sizeof(float);
 // type (1), player count (1), tick (4), bullet count (2)
 static constexpr std::size_t snapshotHeaderSize = 8;
-static constexpr std::size_t playerSize = sizeof(PlayerId) + poseSize + 1;  // hit flag
+static constexpr std::size_t hitOffset = sizeof(PlayerId) + poseSize;
+static constexpr std::size_t colorOffset = hitOffset + 1;
+static constexpr std::size_t playerSize = colorOffset + sizeof(ColorIndex);
 static constexpr std::size_t bulletSize = 2 * sizeof(std::uint32_t) + 4 * sizeof(float);
 static_assert(server::max_peers <= 255);
 static_assert(server::max_bullets <= 65535);
@@ -196,7 +198,8 @@ bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot) {
     for (const auto& player : snapshot.players) {
         WriteUint32(record, player.id);
         WritePose(record + sizeof(PlayerId), player.pose);
-        record[playerSize - 1] = player.hit;
+        record[hitOffset] = player.hit;
+        record[colorOffset] = player.colorIndex;
         record += playerSize;
     }
     for (const auto& shot : snapshot.bullets) {
@@ -224,8 +227,8 @@ static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapsho
         PlayerPose pose;
         if (id == invalidPlayerId || !ReadPose(record + sizeof(PlayerId), pose)) return;
         if (std::ranges::find(incoming.players, id, &NetworkPlayer::id) != incoming.players.end()) return;
-        if (record[playerSize - 1] > 1) return;
-        incoming.players.push_back({id, pose, record[playerSize - 1] != 0});
+        if (record[hitOffset] > 1 || record[colorOffset] >= playerColorCount) return;
+        incoming.players.push_back({id, pose, record[hitOffset] != 0, record[colorOffset]});
     }
     incoming.bullets.reserve(shots);
     std::uint32_t previousId = 0;
@@ -243,14 +246,14 @@ static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapsho
     snapshots.Push(std::move(incoming));
 }
 
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer) {
+PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting) {
     // ENet connection and the server's welcome share one timeout
     const auto start = enet_time_get();
     bool connected = false;
     ENetEvent event{};
     for (;;) {
         const auto elapsed = enet_time_get() - start;
-        if (elapsed >= client::connect_timeout_ms) break;
+        if (elapsed >= client::connect_timeout_ms || !keepWaiting()) break;
         // give ENet time to retransmit even when the first request got no reply
         const auto wait = std::min<enet_uint32>(100, client::connect_timeout_ms - elapsed);
         const int result = enet_host_service(&host, &event, wait);
@@ -267,7 +270,7 @@ PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer) {
                                     : invalidPlayerId;
             enet_packet_destroy(event.packet);
             if (id != invalidPlayerId) {
-                enet_host_flush(&host);  // acknowledge before window initialization
+                enet_host_flush(&host);  // acknowledge the welcome
                 return id;
             }
         }

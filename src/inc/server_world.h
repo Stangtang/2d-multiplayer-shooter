@@ -14,6 +14,7 @@ inline constexpr std::uint32_t flashTicks = simulationHz / 5;  // 200 ms
 
 struct ConnectedPlayer {
     PlayerId id = invalidPlayerId;
+    ColorIndex colorIndex = 0;
     std::optional<PlayerPose> pose;
     std::uint32_t lastInputMs = 0;
     std::uint32_t cooldown = 0;
@@ -25,9 +26,10 @@ class World {
    public:
     const ConnectedPlayer& Player(std::size_t slot) const { return players[slot]; }
 
-    void Join(std::size_t slot, PlayerId id, std::uint32_t now) {
+    void Join(std::size_t slot, PlayerId id, ColorIndex colorIndex, std::uint32_t now) {
         Leave(slot);
         players[slot].id = id;
+        players[slot].colorIndex = colorIndex;
         players[slot].lastInputMs = now;
     }
 
@@ -68,7 +70,7 @@ class World {
     void FillSnapshot(PlayerSnapshot& snapshot) const {
         snapshot.players.clear();
         for (const auto& p : players) {
-            if (p.pose) snapshot.players.push_back({p.id, *p.pose, p.hitTicks > 0});
+            if (p.pose) snapshot.players.push_back({p.id, *p.pose, p.hitTicks > 0, p.colorIndex});
         }
         snapshot.bullets = bullets;
     }

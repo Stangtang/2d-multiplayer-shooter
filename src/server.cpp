@@ -82,13 +82,15 @@ int main() {
 
         switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT: {
-                if (event.data != protocolVersion || nextPlayerId == invalidPlayerId ||
+                const ColorIndex colorIndex = static_cast<ColorIndex>(event.data);
+                if (event.data != ConnectData(colorIndex) || colorIndex >= playerColorCount ||
+                    nextPlayerId == invalidPlayerId ||
                     !SendPlayerId(*event.peer, nextPlayerId)) {
                     std::cerr << "Incompatible client or unable to assign a player ID.\n";
                     enet_peer_disconnect_now(event.peer, 0);
                     break;
                 }
-                world.Join(event.peer->incomingPeerID, nextPlayerId, enet_time_get());
+                world.Join(event.peer->incomingPeerID, nextPlayerId, colorIndex, enet_time_get());
                 if (host->connectedPeers == 1) lastUpdate = enet_time_get();
                 std::cout << "Player " << nextPlayerId << " connected." << std::endl;
                 ++nextPlayerId;

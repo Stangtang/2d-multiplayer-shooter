@@ -3,7 +3,7 @@
 #include "inc/snapshot_buffer.h"
 #include "raylib.h"
 
-static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
+static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer, ColorIndex colorIndex) {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
@@ -19,16 +19,23 @@ static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer) {
         TraceLog(LOG_FATAL, logMessages::serverAddressResolutionFailed);
     }
 
+    bool cancelled = false;
+    const auto keepWaiting = [&] {
+        cancelled = WindowShouldClose();
+        if (!cancelled) colorPicker::DrawConnecting(player::colors[colorIndex].color);
+        return !cancelled;
+    };
     for (int attempt = 0; attempt <= client::serverConnectionRetries; ++attempt) {
         if (attempt > 0) {
             TraceLog(LOG_WARNING, "%s Retrying... (%d)", logMessages::serverConnectionFailed, attempt);
         }
-        peer = InitiateServerConnection(*client, *address);
+        peer = InitiateServerConnection(*client, *address, colorIndex);
         if (!peer) {
             TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
         }
 
-        const PlayerId id = WaitForServerConnection(*client, *peer);
+        const PlayerId id = WaitForServerConnection(*client, *peer, keepWaiting);
+        if (cancelled) return invalidPlayerId;
         if (id != invalidPlayerId) {
             TraceLog(LOG_INFO, "%s Player ID %u.", logMessages::serverConnectionSucceeded, static_cast<unsigned>(id));
             return id;
@@ -53,14 +60,19 @@ static void LogSnapshot(const PlayerSnapshot& snapshot) {
 }
 
 int main() {
+    InitializeRaylib();
+    const auto choice = colorPicker::ChoosePlayerColor();
+    if (!choice) return 0;  // closed the picker before joining
+    const Color color = player::colors[*choice].color;
+    SetPlayerIcon(color);
+
     ENetHost* client;
     static ENetPeer* peer;
-    const PlayerId playerId = InitializeNetworking(client, peer);
+    const PlayerId playerId = InitializeNetworking(client, peer, *choice);
+    if (playerId == invalidPlayerId) return 0;
     std::atexit([] { DisconnectFromServer(*peer); });
 
-    InitializeRaylib();
-
-    Player player = CreatePlayer(playerId);
+    Player player = CreatePlayer(playerId, color);
     SnapshotBuffer snapshots;
     constexpr float sendInterval = positionIntervalMs / 1000.0f;
     float sendTimer = sendInterval;  // send the initial position on the first frame
@@ -100,7 +112,7 @@ int main() {
         DrawBorderLines();
         for (const auto& remote : snapshots.Latest().players) {
             if (remote.id == player.id) continue;
-            DrawRemotePlayer(remote.id, snapshots.Sample(remote), snapshots.WasHit(remote.id));
+            DrawRemotePlayer(remote, snapshots.Sample(remote), snapshots.WasHit(remote.id));
         }
         for (const auto& shot : snapshots.Playback().bullets) {
             // disconnect takes effect immediately even with older frames buffered

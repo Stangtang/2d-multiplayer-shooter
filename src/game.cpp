@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
+#include <optional>
 #include <random>
 
 #include "inc/networking.h"
@@ -15,7 +17,6 @@ namespace window {
 constexpr int width = 1280;
 constexpr int height = 720;
 constexpr const char* title = "Multiplayer Shooter";
-constexpr Color iconColor = RED;  // TODO: pick random icon color on launch
 }  // namespace window
 
 namespace map {
@@ -36,6 +37,22 @@ constexpr float zoom = 1.00f;
 }  // namespace camera
 
 namespace player {
+struct Swatch {
+    const char* name;
+    Color color;
+};
+
+// the position in this array is the color index sent over ENet
+constexpr Swatch colors[] = {
+    {"Cherry", {229, 51, 77, 255}},    {"Tangerine", {255, 119, 51, 255}},
+    {"Lemon", {255, 218, 56, 255}},    {"Lime", {151, 218, 55, 255}},
+    {"Clover", {39, 184, 91, 255}},    {"Mint", {19, 202, 170, 255}},
+    {"Sky", {39, 185, 242, 255}},      {"Cobalt", {51, 102, 235, 255}},
+    {"Indigo", {101, 81, 226, 255}},   {"Violet", {172, 82, 232, 255}},
+    {"Bubblegum", {241, 89, 172, 255}}, {"Slate", {92, 113, 146, 255}},
+};
+static_assert(std::size(colors) == playerColorCount);
+
 constexpr float gunWidth = 8.0f;
 
 constexpr float acceleration = 2000.0f;
@@ -235,13 +252,13 @@ static void DrawPlayer(const Vector2 position, const float rotation, const Color
     rlPopMatrix();
 }
 
-static void DrawRemotePlayer(const PlayerId id, const PlayerPose& pose, const bool hit) {
-    DrawPlayer({pose.x, pose.y}, pose.rotation, hit ? hitColor : BLUE);
+static void DrawRemotePlayer(const NetworkPlayer& remote, const PlayerPose& pose, const bool hit) {
+    DrawPlayer({pose.x, pose.y}, pose.rotation, hit ? hitColor : player::colors[remote.colorIndex].color);
 
     // keep the ID upright and visible when players share starting position
     constexpr int fontSize = 20;
     constexpr Color labelColor{23, 52, 88, 240};
-    const char* text = TextFormat("P%u", static_cast<unsigned>(id));
+    const char* text = TextFormat("P%u", static_cast<unsigned>(remote.id));
     const int width = MeasureText(text, fontSize);
     const int x = static_cast<int>(std::round(pose.x)) - width / 2;
     const int y = static_cast<int>(std::round(pose.y - player::radius)) - fontSize - 14;
@@ -249,8 +266,7 @@ static void DrawRemotePlayer(const PlayerId id, const PlayerPose& pose, const bo
     DrawText(text, x, y, fontSize, WHITE);
 }
 
-static void SetWindowIcon() {
-    // const int iconSize = static_cast<int>(std::ceil(2.0f * player::radius));
+static void SetPlayerIcon(const Color color) {
     constexpr float diameter = 2.0f * player::radius;
     constexpr int truncatedDiameter = static_cast<int>(diameter);
     constexpr int iconSize = truncatedDiameter + (truncatedDiameter < diameter ? 1 : 0);
@@ -261,7 +277,7 @@ static void SetWindowIcon() {
 
     BeginTextureMode(target);
     ClearBackground(BLANK);
-    DrawPlayerCircle({center, center}, window::iconColor);
+    DrawPlayerCircle({center, center}, color);
     EndTextureMode();
 
     Image icon = LoadImageFromTexture(target.texture);
@@ -282,7 +298,7 @@ static void InitializeRaylib() {
 
     SearchAndSetResourceDir("resources");  // find resources folder and set it as current working directory so we can load from it
 
-    SetWindowIcon();
+    SetPlayerIcon(player::colors[0].color);
 }
 
 std::mt19937& getRNG() {
@@ -293,6 +309,120 @@ std::mt19937& getRNG() {
     return gen;
 }
 
+namespace colorPicker {
+constexpr Color ink{32, 41, 65, 255};
+constexpr Color paper{250, 252, 255, 255};
+constexpr int columns = 4;
+constexpr int rows = (playerColorCount + columns - 1) / columns;
+constexpr int side = 80;
+constexpr int gap = 16;
+constexpr int gridWidth = columns * (side + gap) - gap;
+constexpr int gridHeight = rows * (side + gap) - gap;
+constexpr int randomButton = playerColorCount;  // follows the last swatch
+
+static void DrawPanel(int height) {
+    const int width = gridWidth + 80;
+    const int x = (GetScreenWidth() - width) / 2;
+    const int y = (GetScreenHeight() - height) / 2;
+    const Camera2D screen{{}, {}, 0.0f, 1.0f};
+    DrawBackground(screen, {float(GetScreenWidth()), float(GetScreenHeight())});
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), {163, 189, 225, 144});
+    DrawRectangle(x + 8, y + 8, width, height, {32, 41, 65, 64});
+    DrawRectangle(x, y, width, height, ink);
+    DrawRectangle(x + 4, y + 4, width - 8, height - 8, paper);
+}
+
+static void DrawCenteredText(const char* text, int y, int size) {
+    DrawText(text, (GetScreenWidth() - MeasureText(text, size)) / 2, y, size, ink);
+}
+
+static void DrawButton(Rectangle box, Color color, bool hovered, bool pressed) {
+    if (pressed) color = ColorLerp(color, BLACK, 0.18f);
+    DrawRectangleRec(box, color);
+    const float bevel = pressed ? 2.0f : 8.0f;
+    DrawRectangleRec({box.x, box.y + box.height - bevel, box.width, bevel}, ColorLerp(color, BLACK, 0.22f));
+    DrawRectangleLinesEx(box, 3, ink);
+    if (hovered) {
+        DrawRectangleLinesEx({box.x + 5, box.y + 5, box.width - 10, box.height - 10}, 3, WHITE);
+    }
+}
+
+static void DrawRandomLabel(Rectangle button) {
+    const int x = (GetScreenWidth() - MeasureText("Random", 30) - 40) / 2;
+    const int y = static_cast<int>(button.y) + 16;
+    DrawRectangle(x, y, 28, 28, WHITE);
+    for (int i = 0; i < 9; i += 2) {  // five dots on a die
+        DrawRectangle(x + 4 + (i % 3) * 8, y + 4 + (i / 3) * 8, 4, 4, ink);
+    }
+    DrawText("Random", x + 40, y - 1, 30, WHITE);
+}
+
+static std::optional<ColorIndex> ChoosePlayerColor() {
+    constexpr int panelHeight = 160 + gridHeight + 28 + 64 + 36;
+    int pressed = -1;
+    while (!WindowShouldClose()) {
+        // still works on high DPI
+        const int left = (GetScreenWidth() - gridWidth) / 2;
+        const int top = (GetScreenHeight() - panelHeight) / 2;
+        const int gridTop = top + 160;
+        const Vector2 mouse = GetMousePosition();
+        int hovered = -1;
+
+        BeginDrawing();
+        DrawPanel(panelHeight);
+        DrawCenteredText("Choose your color", top + 32, 40);
+        for (int i = 0; i < playerColorCount; ++i) {
+            const int x = left + (i % columns) * (side + gap);
+            const int y = gridTop + (i / columns) * (side + gap);
+            const Rectangle square{float(x), float(y), side, side};
+            if (CheckCollisionPointRec(mouse, square)) hovered = i;
+            DrawButton(square, player::colors[i].color, hovered == i, pressed == i && hovered == i);
+        }
+
+        const Rectangle random{float(left), float(gridTop + gridHeight + 28), gridWidth, 64};
+        if (CheckCollisionPointRec(mouse, random)) hovered = randomButton;
+        DrawButton(random, ink, hovered == randomButton, pressed == randomButton && hovered == randomButton);
+        DrawRandomLabel(random);
+
+        if (hovered >= 0 && hovered < playerColorCount) {
+            const auto& swatch = player::colors[hovered];
+            const char* label = TextFormat("Join as %s", swatch.name);
+            const int x = (GetScreenWidth() - MeasureText(label, 20) - 64) / 2;
+            DrawPlayerCircle({float(x + 25), float(top + 112)}, swatch.color);
+            DrawText(label, x + 64, top + 102, 20, ink);
+        } else {
+            DrawCenteredText(hovered == randomButton ? "Join with a random color" : "Click a square to join",
+                             top + 102, 20);
+        }
+
+        // finish the click here so holding won't trigger gameplay
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) pressed = hovered;
+        const bool released = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+        EndDrawing();
+
+        if (!released) continue;
+        if (pressed >= 0 && pressed == hovered) {
+            if (pressed == randomButton) {
+                std::uniform_int_distribution<int> pick(0, playerColorCount - 1);
+                return static_cast<ColorIndex>(pick(getRNG()));
+            }
+            return static_cast<ColorIndex>(pressed);
+        }
+        pressed = -1;
+    }
+    return std::nullopt;
+}
+
+static void DrawConnecting(Color color) {
+    const int centerY = GetScreenHeight() / 2;
+    BeginDrawing();
+    DrawPanel(200);
+    DrawPlayerCircle({GetScreenWidth() * 0.5f, float(centerY - 36)}, color);
+    DrawCenteredText("Connecting...", centerY + 16, 30);
+    EndDrawing();
+}
+}  // namespace colorPicker
+
 static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
     const float dpiScale = viewportSize.x / GetScreenWidth();
 
@@ -302,13 +432,11 @@ static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
             .zoom = camera::zoom * dpiScale};
 }
 
-static Player CreatePlayer(const PlayerId id) {
+static Player CreatePlayer(const PlayerId id, const Color color) {
     Vector2 position = {map::width / 2.0f, map::height / 2.0f};  // TODO: find random spawn position not occupied by another player
 
     std::uniform_real_distribution<float> dist(0.0f, 2.0f * PI);
     const float rotation = dist(getRNG());
-
-    Color color = RED;  // TODO: let user select color or pick random color
 
     return {.id = id, .position = position, .rotation = rotation, .color = color};
 }
