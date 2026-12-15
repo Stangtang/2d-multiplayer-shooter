@@ -280,7 +280,7 @@ static void InitializeRaylib() {
     InitWindow(window::width, window::height, window::title);  // create window and OpenGL context
     std::atexit(CloseWindow);
 
-    SearchAndSetResourceDir("resources");  // find resources folder and set i,t as current working directory so we can load from it
+    SearchAndSetResourceDir("resources");  // find resources folder and set it as current working directory so we can load from it
 
     SetWindowIcon();
 }
