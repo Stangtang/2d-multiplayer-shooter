@@ -1,28 +1,33 @@
 # Multiplayer Shooter
-A simple top-down 2D shooter for up to eight players (can be changed) made with raylib and enet. Raylib will be fetched on build and enet is included in the repo.
+
+A top-down 2D multiplayer shooter built with raylib and ENet.
+Supports up to eight players by default, with a configurable player limit in [networking.h](src/inc/networking.h).
+
+## Dependencies
+
+- Raylib is downloaded automatically during the build process.
+- ENet is included in the repository.
 
 ## Supported Platforms
-* Windows
-* Linux
-* MacOS
 
-### Windows Users
-* CD into the build folder
-* run `./premake5.exe gmake`
-* CD back to the root
-* run `make`
+- Windows
+- Linux
+- macOS
 
-### Linux Users
-* CD into the build folder
-* run `./premake5 gmake`
-* CD back to the root
-* run `make`
+## Building
 
-### MacOS Users
-* CD into the build folder
-* run `./premake5.osx gmake`
-* CD back to the root
-* run `make`
+1. Navigate to the `build` directory.
+2. Run the appropriate command for your platform.
 
-## Output files
-Build artifacts will be in the bin dir
+   | Platform | Command |
+   |----------|---------|
+   | Windows  | `./premake5.exe gmake` |
+   | Linux    | `./premake5 gmake` |
+   | macOS    | `./premake5.osx gmake` |
+
+3. Return to the project root.
+4. Run `make`.
+
+## Build Output
+
+Build artifacts are located in the `bin/` directory.
