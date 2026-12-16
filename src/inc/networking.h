@@ -22,7 +22,7 @@ using ColorIndex = std::uint8_t;
 inline constexpr int playerColorCount = 12;
 inline constexpr PlayerId invalidPlayerId = 0;
 inline constexpr std::uint32_t positionIntervalMs = 50;  // 20 updates per second
-inline constexpr std::uint8_t protocolVersion = 3;
+inline constexpr std::uint8_t protocolVersion = 4;
 inline constexpr std::uint32_t connectionTimeoutMs = 5000;
 
 // ENet passes this 32-bit value to the server on connect
@@ -35,6 +35,11 @@ struct PlayerPose {
     float x;
     float y;
     float rotation;
+};
+
+struct PlayerSpawn {
+    PlayerId id = invalidPlayerId;
+    PlayerPose pose{};
 };
 
 struct NetworkPlayer {
@@ -64,13 +69,13 @@ bool InitializeENet();
 ENetHost* CreateServerHost();
 ENetHost* CreateClientHost();
 
-bool SendPlayerId(ENetPeer& peer, PlayerId id);
+bool SendWelcome(ENetPeer& peer, const PlayerSpawn& spawn);
 bool ReadPlayerInput(const ENetPacket& packet, PlayerPose& pose, bool& fire);
 bool BroadcastPlayerSnapshot(ENetHost& host, const PlayerSnapshot& snapshot);
 
 const ENetAddress* ResolveServerAddress();
 ENetPeer* InitiateServerConnection(ENetHost& host, const ENetAddress& address, ColorIndex colorIndex);
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting);
+PlayerSpawn WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting);
 bool SendPlayerInput(ENetPeer& peer, const PlayerPose& pose, bool fire);
 bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots);
 void DisconnectFromServer(ENetPeer& peer);

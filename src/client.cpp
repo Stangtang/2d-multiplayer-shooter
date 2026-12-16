@@ -3,7 +3,7 @@
 #include "inc/snapshot_buffer.h"
 #include "raylib.h"
 
-static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer, ColorIndex colorIndex) {
+static PlayerSpawn InitializeNetworking(ENetHost*& client, ENetPeer*& peer, ColorIndex colorIndex) {
     if (!InitializeENet()) {
         TraceLog(LOG_FATAL, logMessages::enetInitializationFailed);
         // with LOG_FATAL, std::exit(EXIT_FAILURE) is automatically invoked
@@ -34,11 +34,11 @@ static PlayerId InitializeNetworking(ENetHost*& client, ENetPeer*& peer, ColorIn
             TraceLog(LOG_FATAL, logMessages::serverConnectionInitializationFailed);
         }
 
-        const PlayerId id = WaitForServerConnection(*client, *peer, keepWaiting);
-        if (cancelled) return invalidPlayerId;
-        if (id != invalidPlayerId) {
-            TraceLog(LOG_INFO, "%s Player ID %u.", logMessages::serverConnectionSucceeded, static_cast<unsigned>(id));
-            return id;
+        const auto spawn = WaitForServerConnection(*client, *peer, keepWaiting);
+        if (cancelled) return {};
+        if (spawn.id != invalidPlayerId) {
+            TraceLog(LOG_INFO, "%s Player ID %u.", logMessages::serverConnectionSucceeded, static_cast<unsigned>(spawn.id));
+            return spawn;
         }
     }
     TraceLog(LOG_FATAL, logMessages::serverConnectionFailed);
@@ -68,11 +68,11 @@ int main() {
 
     ENetHost* client;
     static ENetPeer* peer;
-    const PlayerId playerId = InitializeNetworking(client, peer, *choice);
-    if (playerId == invalidPlayerId) return 0;
+    const auto spawn = InitializeNetworking(client, peer, *choice);
+    if (spawn.id == invalidPlayerId) return 0;
     std::atexit([] { DisconnectFromServer(*peer); });
 
-    Player player = CreatePlayer(playerId, color);
+    Player player = CreatePlayer(spawn, color);
     SnapshotBuffer snapshots;
     constexpr float sendInterval = positionIntervalMs / 1000.0f;
     float sendTimer = sendInterval;  // send the initial position on the first frame

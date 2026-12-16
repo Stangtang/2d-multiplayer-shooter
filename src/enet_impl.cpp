@@ -86,8 +86,8 @@ static constexpr std::uint8_t welcomeType = 1;
 static constexpr std::uint8_t positionType = 2;
 static constexpr std::uint8_t snapshotType = 3;
 static constexpr std::uint8_t fireType = 4;
-static constexpr std::size_t welcomeSize = 2 + sizeof(PlayerId);
 static constexpr std::size_t poseSize = 3 * sizeof(float);
+static constexpr std::size_t welcomeSize = 2 + sizeof(PlayerId) + poseSize;
 // type (1), player count (1), tick (4), bullet count (2)
 static constexpr std::size_t snapshotHeaderSize = 8;
 static constexpr std::size_t hitOffset = sizeof(PlayerId) + poseSize;
@@ -118,19 +118,6 @@ static bool SendPacket(ENetPeer& peer, const std::uint8_t* data, std::size_t siz
     return true;  // ENet owns the queued packet
 }
 
-bool SendPlayerId(ENetPeer& peer, const PlayerId id) {
-    std::uint8_t data[welcomeSize] = {welcomeType, protocolVersion};
-    WriteUint32(data + 2, id);
-    return SendPacket(peer, data, sizeof(data), ENET_PACKET_FLAG_RELIABLE);
-}
-
-static PlayerId ReadPlayerId(const ENetPacket& packet) {
-    if (packet.dataLength != welcomeSize || packet.data[0] != welcomeType || packet.data[1] != protocolVersion) {
-        return invalidPlayerId;
-    }
-    return ReadUint32(packet.data + 2);
-}
-
 static void WritePose(std::uint8_t* data, const PlayerPose& pose) {
     WriteUint32(data, std::bit_cast<std::uint32_t>(pose.x));
     WriteUint32(data + 4, std::bit_cast<std::uint32_t>(pose.y));
@@ -148,6 +135,23 @@ static bool ReadPose(const std::uint8_t* data, PlayerPose& pose) {
     }
     pose = {x, y, rotation};
     return true;
+}
+
+bool SendWelcome(ENetPeer& peer, const PlayerSpawn& spawn) {
+    std::uint8_t data[welcomeSize] = {welcomeType, protocolVersion};
+    WriteUint32(data + 2, spawn.id);
+    WritePose(data + 2 + sizeof(PlayerId), spawn.pose);
+    return SendPacket(peer, data, sizeof(data), ENET_PACKET_FLAG_RELIABLE);
+}
+
+static PlayerSpawn ReadWelcome(const ENetPacket& packet) {
+    if (packet.dataLength != welcomeSize || packet.data[0] != welcomeType || packet.data[1] != protocolVersion) {
+        return {};
+    }
+    PlayerSpawn spawn;
+    spawn.id = ReadUint32(packet.data + 2);
+    if (!ReadPose(packet.data + 2 + sizeof(PlayerId), spawn.pose)) return {};
+    return spawn;
 }
 
 bool SendPlayerInput(ENetPeer& peer, const PlayerPose& pose, const bool fire) {
@@ -246,7 +250,7 @@ static void ReadPlayerSnapshot(const ENetPacket& packet, SnapshotBuffer& snapsho
     snapshots.Push(std::move(incoming));
 }
 
-PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting) {
+PlayerSpawn WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::function<bool()>& keepWaiting) {
     // ENet connection and the server's welcome share one timeout
     const auto start = enet_time_get();
     bool connected = false;
@@ -265,13 +269,12 @@ PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::func
             continue;
         }
         if (event.type == ENET_EVENT_TYPE_RECEIVE) {
-            const PlayerId id = connected && event.peer == &peer && event.channelID == 0
-                                    ? ReadPlayerId(*event.packet)
-                                    : invalidPlayerId;
+            PlayerSpawn spawn;
+            if (connected && event.peer == &peer && event.channelID == 0) spawn = ReadWelcome(*event.packet);
             enet_packet_destroy(event.packet);
-            if (id != invalidPlayerId) {
+            if (spawn.id != invalidPlayerId) {
                 enet_host_flush(&host);  // acknowledge the welcome
-                return id;
+                return spawn;
             }
         }
         break;
@@ -282,7 +285,7 @@ PlayerId WaitForServerConnection(ENetHost& host, ENetPeer& peer, const std::func
     } else {
         enet_peer_reset(&peer);
     }
-    return invalidPlayerId;
+    return {};
 }
 
 bool ServiceClientNetwork(ENetHost& host, SnapshotBuffer& snapshots) {

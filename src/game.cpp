@@ -44,12 +44,18 @@ struct Swatch {
 
 // the position in this array is the color index sent over ENet
 constexpr Swatch colors[] = {
-    {"Cherry", {229, 51, 77, 255}},    {"Tangerine", {255, 119, 51, 255}},
-    {"Lemon", {255, 218, 56, 255}},    {"Lime", {151, 218, 55, 255}},
-    {"Clover", {39, 184, 91, 255}},    {"Mint", {19, 202, 170, 255}},
-    {"Sky", {39, 185, 242, 255}},      {"Cobalt", {51, 102, 235, 255}},
-    {"Indigo", {101, 81, 226, 255}},   {"Violet", {172, 82, 232, 255}},
-    {"Bubblegum", {241, 89, 172, 255}}, {"Slate", {92, 113, 146, 255}},
+    {"Cherry", {229, 51, 77, 255}},
+    {"Tangerine", {255, 119, 51, 255}},
+    {"Lemon", {255, 218, 56, 255}},
+    {"Lime", {151, 218, 55, 255}},
+    {"Clover", {39, 184, 91, 255}},
+    {"Mint", {19, 202, 170, 255}},
+    {"Sky", {39, 185, 242, 255}},
+    {"Cobalt", {51, 102, 235, 255}},
+    {"Indigo", {101, 81, 226, 255}},
+    {"Violet", {172, 82, 232, 255}},
+    {"Bubblegum", {241, 89, 172, 255}},
+    {"Slate", {92, 113, 146, 255}},
 };
 static_assert(std::size(colors) == playerColorCount);
 
@@ -255,7 +261,7 @@ static void DrawPlayer(const Vector2 position, const float rotation, const Color
 static void DrawRemotePlayer(const NetworkPlayer& remote, const PlayerPose& pose, const bool hit) {
     DrawPlayer({pose.x, pose.y}, pose.rotation, hit ? hitColor : player::colors[remote.colorIndex].color);
 
-    // keep the ID upright and visible when players share starting position
+    // keep the ID upright above the player
     constexpr int fontSize = 20;
     constexpr Color labelColor{23, 52, 88, 240};
     const char* text = TextFormat("P%u", static_cast<unsigned>(remote.id));
@@ -432,11 +438,9 @@ static Camera2D CreateCamera(const Vector2 target, const Vector2 viewportSize) {
             .zoom = camera::zoom * dpiScale};
 }
 
-static Player CreatePlayer(const PlayerId id, const Color color) {
-    Vector2 position = {map::width / 2.0f, map::height / 2.0f};  // TODO: find random spawn position not occupied by another player
-
-    std::uniform_real_distribution<float> dist(0.0f, 2.0f * PI);
-    const float rotation = dist(getRNG());
-
-    return {.id = id, .position = position, .rotation = rotation, .color = color};
+static Player CreatePlayer(const PlayerSpawn& spawn, const Color color) {
+    return {.id = spawn.id,
+            .position = {spawn.pose.x, spawn.pose.y},
+            .rotation = spawn.pose.rotation,
+            .color = color};
 }

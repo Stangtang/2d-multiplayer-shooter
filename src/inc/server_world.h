@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <optional>
+#include <random>
 
 #include "networking.h"
 #include "world.h"
@@ -26,11 +28,16 @@ class World {
    public:
     const ConnectedPlayer& Player(std::size_t slot) const { return players[slot]; }
 
-    void Join(std::size_t slot, PlayerId id, ColorIndex colorIndex, std::uint32_t now) {
+    PlayerSpawn Join(std::size_t slot, PlayerId id, ColorIndex colorIndex, std::uint32_t now) {
         Leave(slot);
-        players[slot].id = id;
-        players[slot].colorIndex = colorIndex;
-        players[slot].lastInputMs = now;
+        auto& p = players[slot];
+        // reserve the position before another join
+        p.pose = FindSpawn();
+        if (!p.pose) return {};
+        p.id = id;
+        p.colorIndex = colorIndex;
+        p.lastInputMs = now;
+        return {id, *p.pose};
     }
 
     void Leave(std::size_t slot) {
@@ -77,8 +84,41 @@ class World {
 
    private:
     std::array<ConnectedPlayer, max_peers> players{};
+    std::mt19937 rng{std::random_device{}()};
     std::vector<NetworkBullet> bullets;
     std::uint32_t nextBulletId = 1;
+
+    std::optional<PlayerPose> FindSpawn() {
+        constexpr float radius = player::radius;
+        constexpr float diameter = 2.0f * radius;
+        const auto isFree = [this](float x, float y) {
+            for (const auto& p : players) {
+                if (!p.pose) continue;
+                const float dx = x - p.pose->x;
+                const float dy = y - p.pose->y;
+                if (dx * dx + dy * dy < diameter * diameter) return false;
+            }
+            return true;
+        };
+
+        std::uniform_real_distribution<float> pickX(radius, map::width - radius);
+        std::uniform_real_distribution<float> pickY(radius, map::height - radius);
+        std::uniform_real_distribution<float> pickAngle(0.0f, 2.0f * std::numbers::pi_v<float>);
+        const float rotation = pickAngle(rng);
+        for (int attempt = 0; attempt < 16; ++attempt) {
+            const float x = pickX(rng);
+            const float y = pickY(rng);
+            if (isFree(x, y)) return PlayerPose{x, y, rotation};
+        }
+
+        // bound the search even if all random candidates are occupied
+        for (float y = radius; y <= map::height - radius; y += diameter) {
+            for (float x = radius; x <= map::width - radius; x += diameter) {
+                if (isFree(x, y)) return PlayerPose{x, y, rotation};
+            }
+        }
+        return std::nullopt;
+    }
 
     static bool InsideMap(const NetworkBullet& shot) {
         const float halfWidth = std::abs(shot.dx) * bullet::capOffset + bullet::radius;
