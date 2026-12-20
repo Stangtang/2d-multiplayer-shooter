@@ -1,7 +1,7 @@
 # Multiplayer Shooter
 
 A top-down 2D multiplayer shooter built with raylib and ENet.
-Supports up to eight players by default, with a configurable player limit in [networking.h](src/inc/networking.h).
+Supports up to eight players by default. To change the player limit, modify `server::max_peers` in [networking.h](src/inc/networking.h).
 
 ## Dependencies
 
